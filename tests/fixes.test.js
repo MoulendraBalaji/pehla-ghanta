@@ -1,0 +1,248 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  aliasIndex,
+  collapseDigitGroups,
+  detectBank,
+  extractAmount,
+  extractFacts,
+  extractIds,
+  extractTime,
+  redact,
+  word,
+} from '../src/shared/engine.js';
+import { mergeLlmPatch } from '../server/llmUtils.js';
+import {
+  createInitialState,
+  dialogueReducer,
+  isSkipPhrase,
+  isYesPhrase,
+  SKIP_PHRASES,
+  tidy,
+  YES_PHRASES,
+} from '../src/shared/dialogue.js';
+import {
+  composeAll,
+  composeBankFreeze,
+  composeCall,
+  composePortalComplaint,
+  composeSummary,
+} from '../src/shared/compose.js';
+import { STRINGS, t } from '../src/shared/strings.js';
+import features from '../src/features.js';
+import { speakText } from '../src/speech.js';
+
+const NOW = new Date('2026-01-15T12:00:00.000Z');
+const emptyFields = {
+  amount: null,
+  when: null,
+  bank: null,
+  ref: null,
+  scammer: null,
+  scamType: 'other',
+};
+const reportFields = {
+  amount: 2500,
+  when: { label: '40 minutes ago', at: '2026-01-15T11:20:00.000Z' },
+  bank: 'ICICI Bank',
+  ref: '123456789',
+  scammer: 'a@ybl',
+  scamType: 'collect_request',
+};
+
+const ask = (current) => ({ ...createInitialState(1000), phase: 'ASK', current });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.doUnmock('react-dom');
+  vi.doUnmock('../src/features.js');
+  vi.resetModules();
+});
+
+describe('Phase 1 extraction fixes', () => {
+  it('reads spoken relative times with Unicode-safe phrase boundaries', () => {
+    expect(extractTime('Maine 20 minutes pehle payment ki', NOW).label).toBe('20 minutes ago');
+    expect(extractTime('2 ghante pehle', NOW).label).toBe('2 hours ago');
+    expect(extractTime('3 din pehle', NOW).label).toBe('3 days ago');
+    expect(extractTime('मुझे कलेक्ट रिक्वेस्ट आया', NOW)).toBeNull();
+    expect(extractTime('कल रात', NOW).label).toBe('yesterday');
+  });
+
+  it('exposes the Unicode-aware word helper', () => {
+    expect(word(['कल']).test('कल रात')).toBe(true);
+    expect(word(['कल']).test('कलेक्ट')).toBe(false);
+    expect(aliasIndex('taxis in town', 'axis')).toBe(-1);
+    expect(aliasIndex('axis bank', 'axis')).toBe(0);
+  });
+
+  it('detects banks without reading UPI handles or word fragments', () => {
+    expect(detectBank('rahul@okaxis')).toBeNull();
+    expect(detectBank('credit card statement')).toBeNull();
+    expect(detectBank('taxis in town')).toBeNull();
+    expect(detectBank('Federal Bank')).toBe('Federal Bank');
+    expect(detectBank('SBI se payment hua fraud@paytm')).toBe('State Bank of India');
+  });
+
+  it('reads compound amounts and Devanagari scales', () => {
+    expect(extractAmount('4 lakh 50 thousand rupees')).toBe(450000);
+    expect(extractAmount('1 lakh and 20 thousand rupees')).toBe(120000);
+    expect(extractAmount('5 हजार रुपये')).toBe(5000);
+    expect(extractAmount('maine 1.5 lakh rupees lose kiye')).toBe(150000);
+    expect(extractAmount('two thousand five hundred rupees')).toBe(2500);
+  });
+
+  it('collapses spoken digit groups into phone numbers and references', () => {
+    expect(collapseDigitGroups('+91 98765 43210')).toBe('+919876543210');
+    expect(extractIds('+91 98765 43210').phone).toBe('9876543210');
+    expect(extractIds('98765 43210').phone).toBe('9876543210');
+    expect(extractIds('9 8 7 6 5 4 3 2 1 0').phone).toBe('9876543210');
+    expect(extractIds('UPI ref 912345678901').ref).toBe('912345678901');
+  });
+
+  it('redacts loose OTPs without eating PIN codes or payment amounts', () => {
+    expect(redact('mera otp aaya tha 998877').text).toBe('mera otp aaya tha [REDACTED]');
+    expect(extractAmount(redact('mera otp aaya tha 998877').text)).toBeNull();
+    expect(redact('pin code 560001').text).toBe('pin code 560001');
+    expect(extractAmount('otp maanga aur maine 5000 rupees bheje')).toBe(5000);
+    const facts = extractFacts('mera otp aaya tha 998877', { now: NOW });
+    expect(facts.safeText).toBe('mera otp aaya tha [REDACTED]');
+    expect(facts.fields.amount).toBeNull();
+  });
+});
+
+describe('Phase 2 LLM guard fix', () => {
+  it('checks every digit run in a proposed value', () => {
+    const transcript = 'branch 123 and 456';
+    expect(mergeLlmPatch(emptyFields, { ref: '123 456' }, transcript).ref).toBe('123 456');
+    expect(mergeLlmPatch(emptyFields, { ref: '123 999' }, transcript).ref).toBeNull();
+  });
+});
+
+describe('Phase 3 dialogue fixes', () => {
+  it('exports skip and yes phrase helpers', () => {
+    expect(SKIP_PHRASES).toContain('pata nahi');
+    expect(YES_PHRASES).toContain('haan');
+    expect(tidy('  Saraswat Co-operative Bank... ')).toBe('Saraswat Co-operative Bank');
+    expect(isSkipPhrase('Pata nahi')).toBe(true);
+    expect(isYesPhrase('हाँ')).toBe(true);
+    expect(isYesPhrase('Yes Bank')).toBe(false);
+  });
+
+  it('keeps free-text answers the extractor cannot name', () => {
+    expect(dialogueReducer(ask('bank'), { type: 'STORY', text: 'Saraswat Co-operative Bank' }).fields.bank)
+      .toBe('Saraswat Co-operative Bank');
+    expect(dialogueReducer(ask('when'), { type: 'STORY', text: 'morning around eight' }).fields.when)
+      .toEqual({ label: 'morning around eight', at: null });
+    expect(dialogueReducer(ask('ref'), {
+      type: 'STORY',
+      text: 'SBIN2611281234',
+      facts: { ref: '2611281234' },
+    }).fields.ref).toBe('SBIN2611281234');
+  });
+
+  it('handles spoken skips, yes confirmations, and OTP secrets safely', () => {
+    expect(dialogueReducer(ask('amount'), { type: 'STORY', text: 'pata nahi' }).fields.amount).toBe('pending');
+    expect(dialogueReducer({ ...createInitialState(1000), phase: 'CONFIRM', current: null }, {
+      type: 'STORY',
+      text: 'haan',
+    }).phase).toBe('RESULTS');
+    const next = dialogueReducer(ask('scammer'), { type: 'STORY', text: 'mera otp aaya tha 998877' });
+    expect(next.fields.scammer).toBe('mera otp aaya tha [REDACTED]');
+    expect(next.warnings).toContain('sensitive_removed');
+  });
+});
+
+describe('Phase 4 composition fixes', () => {
+  it('threads extra payments through every report text', () => {
+    const payments = [{ amount: 500 }];
+    const texts = composeAll(reportFields, 'en', payments);
+    for (const text of Object.values(texts)) {
+      expect(text).toContain('Additional payments: ₹500. Total: ₹500.');
+    }
+    expect(composeSummary(reportFields, 'hi', payments)).toContain('अतिरिक्त भुगतान');
+    expect(composeCall(reportFields, 'en', payments)).toContain('Additional payments');
+    expect(composeBankFreeze(reportFields, 'en', payments)).toContain('Additional payments');
+    expect(composePortalComplaint(reportFields, payments)).toContain('Additional payments');
+  });
+
+  it('uses a readable time phrase and safer bank/portal wording', () => {
+    const texts = composeAll(reportFields, 'en');
+    expect(texts.bankFreeze).toContain('40 minutes ago (2026-01-15T11:20:00.000Z)');
+    expect(texts.bankFreeze.toLowerCase()).toContain('fraudulent');
+    expect(texts.portalComplaint.trim().endsWith(
+      'Please register this complaint and share an acknowledgement number.',
+    )).toBe(true);
+    const all = Object.values(texts).join('\n');
+    expect(all).not.toMatch(/guarantee|will recover|refund assured|We cannot/i);
+  });
+});
+
+describe('Phase 5 string fixes', () => {
+  it('adds spoken confirmation copy in every language', () => {
+    for (const lang of ['en', 'hi', 'te', 'ta']) {
+      expect(t(lang, 'sayYes').length).toBeGreaterThan(0);
+    }
+    expect(STRINGS.te.bankQuestion).toContain('ఉపయోగించారు');
+    expect(STRINGS.te.bankQuestion).not.toContain('కలుసుకుంది');
+  });
+});
+
+describe('Phase 6 UI fixes', () => {
+  it('enables the intended feature defaults', () => {
+    expect(features.voiceLoop).toBe(true);
+    expect(features.factFlight).toBe(true);
+    expect(features.journey).toBe(true);
+    expect(features.whatsapp).toBe(true);
+    expect(features.bellTone).toBe(true);
+    expect(features.sunWipe).toBe(false);
+    expect(features.telugu).toBe(false);
+    expect(features.tamil).toBe(false);
+    expect(features.llm).toBe(false);
+    expect(features.metrics).toBe(false);
+  });
+
+  it('attaches read-aloud handlers only to the last utterance', () => {
+    const utterances = [];
+    class FakeUtterance {
+      constructor(text) {
+        this.text = text;
+        utterances.push(this);
+      }
+    }
+    const speak = vi.fn();
+    vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
+    vi.stubGlobal('window', {
+      speechSynthesis: {
+        getVoices: () => [{ lang: 'en-IN' }],
+        cancel: vi.fn(),
+        speak,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
+    const onEnd = vi.fn();
+    const stop = speakText('One. Two. Three.', 'en', vi.fn(), onEnd);
+    expect(speak).toHaveBeenCalledTimes(3);
+    expect(utterances[0].onend).toBeUndefined();
+    expect(utterances[1].onend).toBeUndefined();
+    expect(utterances[2].onend).toBeTypeOf('function');
+    utterances[2].onend();
+    expect(onEnd).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it('wraps view updates in flushSync during a view transition', async () => {
+    const flushSync = vi.fn((update) => update());
+    vi.doMock('react-dom', () => ({ flushSync }));
+    vi.doMock('../src/features.js', () => ({ default: { sunWipe: true } }));
+    vi.stubGlobal('document', {
+      startViewTransition: (update) => {
+        update();
+        return 'transition';
+      },
+    });
+    const { withSunWipe } = await import('../src/viewTransition.js');
+    const update = vi.fn();
+    expect(withSunWipe(update)).toBe('transition');
+    expect(flushSync).toHaveBeenCalledWith(update);
+  });
+});

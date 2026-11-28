@@ -1,0 +1,367 @@
+:root {
+  color-scheme: light;
+  --ink: #1b2340;
+  --saffron: #e8892b;
+  --sage: #3f7d5c;
+  --brick: #b3402a;
+  --cream: #fbf6ee;
+  --line: #e5dac6;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  padding: max(20px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  background: var(--cream);
+}
+
+#root { max-width: 440px; margin: 0 auto; }
+
+.shell { display: flex; flex-direction: column; gap: 16px; }
+
+.topbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.topbar h1 { margin: 4px 0 0; font-size: 1.55rem; line-height: 1.2; }
+
+.eyebrow {
+  margin: 0;
+  color: var(--sage);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.chips, .demo-row, .edit-row, .actions, .card-actions, .whisper-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip, .secondary, .link, .mic {
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffdf8;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.chip.active { border-color: var(--sage); background: #eaf3ed; color: #244d38; }
+
+.primary {
+  min-height: 56px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--saffron);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #fffdf8;
+}
+
+.card h2 { margin: 0 0 12px; font-size: 1.15rem; }
+
+.card h3 { margin: 0 0 8px; font-size: 1rem; }
+
+textarea, input {
+  width: 100%;
+  min-height: 56px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+textarea { resize: vertical; line-height: 1.5; }
+
+.hint, .fineprint { color: #5d6270; font-size: 0.82rem; line-height: 1.5; }
+.fineprint { margin: 0; }
+
+.notice, .warning {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #eff4f0;
+  color: #264c39;
+  font-size: 0.85rem;
+}
+
+.warning { background: #f9ece8; color: var(--brick); }
+
+.countdown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fffdf8;
+}
+
+.countdown-label { font-size: 0.8rem; color: #5d6270; }
+
+.countdown-digits { font-variant-numeric: tabular-nums; font-weight: 700; }
+.digit { display: inline-block; min-width: 2ch; text-align: center; }
+.colon { opacity: 0.6; }
+.countdown-done { font-size: 0.95rem; color: var(--brick); }
+
+.interim { margin: 8px 0 0; color: var(--sage); font-style: italic; }
+
+.word-rise {
+  max-height: 64px;
+  margin: 8px 0 0;
+  overflow: hidden;
+  color: #5d6270;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.mic { min-height: 56px; border-color: var(--sage); color: var(--sage); font-weight: 700; }
+.mic.listening { border-color: var(--brick); color: var(--brick); }
+
+.summary { white-space: pre-wrap; line-height: 1.6; }
+.edit-row .chip { font-size: 0.78rem; }
+.multi-payment { padding: 12px 0; border-top: 1px solid var(--line); }
+.multi-payment p { margin: 4px 0 8px; }
+
+.back { align-self: flex-start; }
+
+.results { display: flex; flex-direction: column; gap: 16px; }
+.results h2 { margin: 0; font-size: 1.2rem; }
+
+.result-card {
+  padding: 20px;
+  border: 2px solid var(--ink);
+  border-radius: 20px;
+  background: #fffdf8;
+  box-shadow: 4px 4px 0 var(--saffron);
+}
+
+.result-text {
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: inherit;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.card-actions { margin-top: 8px; }
+.card-actions .secondary { min-height: 48px; }
+
+.footer { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+.link { align-self: flex-start; min-height: 44px; border: 0; background: none; color: var(--brick); text-decoration: underline; }
+
+.text-mode { display: flex; flex-direction: column; gap: 12px; max-width: 440px; margin: 0 auto; }
+.text-mode pre { white-space: pre-wrap; word-break: break-word; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (min-width: 520px) {
+  body { padding-left: 40px; padding-right: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* Phase 2: Golden Hour Sky. Everything below is gated by the design flag. */
+.design-on {
+  isolation: isolate;
+  font-family: 'Bricolage Grotesque Variable', 'Noto Sans Devanagari', system-ui, sans-serif;
+}
+
+.design-on h1,
+.design-on h2,
+.design-on h3,
+.design-on .countdown-digits {
+  font-family: 'Fraunces Variable', 'Noto Sans Devanagari', Georgia, serif;
+  font-weight: 600;
+}
+
+.design-on .topbar,
+.design-on .countdown,
+.design-on .footer {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--cream);
+}
+
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sky-layer {
+  position: absolute;
+  inset: 0;
+  transition: opacity 30s linear;
+}
+
+.sky-gold { background: linear-gradient(180deg, #f7d38a 0%, #e8892b 48%, #b3402a 100%); }
+.sky-dusk { background: linear-gradient(180deg, #e8892b 0%, #7d4a72 55%, #1b2340 100%); }
+
+.sun-arc {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 180px;
+}
+
+.mic { position: relative; overflow: hidden; }
+
+.mic-icon { position: relative; z-index: 1; font-size: 1.1rem; }
+
+.ripples {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.ripples span {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--saffron);
+  border-radius: 50%;
+  animation: ripple 900ms ease-out forwards;
+}
+
+@keyframes ripple {
+  from { transform: scale(0.8); opacity: 0.85; }
+  to { transform: scale(2.4); opacity: 0; }
+}
+
+.design-on .word-rise span {
+  display: inline-block;
+  animation: word-rise 320ms ease-out both;
+}
+
+@keyframes word-rise {
+  from { transform: translateY(6px); opacity: 0.3; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes stamp-in {
+  0% { transform: scale(1.18) rotate(-3deg); opacity: 0; }
+  65% { transform: scale(0.97) rotate(1.5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+.design-on .result-card.stamped {
+  animation: stamp-in 380ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  transform-origin: center;
+}
+
+.payment-list {
+  margin: 4px 0 8px;
+  padding-left: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-layer,
+  .ripples span,
+  .design-on .word-rise span,
+  .design-on .result-card.stamped {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .ripples span { display: none !important; }
+}
+
+/* Phase 3 extras, all reachable only through flags. */
+.fact-chip {
+  position: fixed;
+  z-index: 50;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--saffron);
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.inline-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.journey p { margin: 12px 0 6px; }
+
+.journey-pre {
+  margin: 8px 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--cream);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+::view-transition-old(root) { animation: vt-out 220ms ease both; }
+::view-transition-new(root) { animation: vt-in 260ms ease both; }
+
+@keyframes vt-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(-12px); }
+}
+
+@keyframes vt-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fact-chip { display: none !important; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation: none !important; }
+}

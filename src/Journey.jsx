@@ -1,0 +1,68 @@
+import React, { useState } from 'react';
+import { t } from './shared/strings.js';
+
+export default function Journey({ lang = 'en', fields, texts, ack = '', savedAck = '', onAck }) {
+  const [portalDone, setPortalDone] = useState(false);
+  const [policeAsked, setPoliceAsked] = useState(false);
+  const digits = ack.replace(/\D/g, '');
+  const wrongLength = digits.length > 0 && digits.length !== 14;
+  const differs = savedAck && ack && ack.trim() !== savedAck.trim();
+
+  return (
+    <section className="card journey" aria-labelledby="journey-title">
+      <h2 id="journey-title">{t(lang, 'journeyTitle')}</h2>
+
+      <p>{t(lang, 'journeyCall')}</p>
+      <a className="secondary inline-link" href="tel:1930">1930</a>
+
+      <p>{t(lang, 'journeyBank')}</p>
+      <pre className="journey-pre">{texts.bankFreeze}</pre>
+
+      <p>{t(lang, 'journeyAck')}</p>
+      <input
+        value={ack}
+        onChange={(event) => onAck?.(event.target.value)}
+        inputMode="numeric"
+        placeholder="00000000000000"
+        aria-label={t(lang, 'ackLabel')}
+      />
+      <p className="fineprint">{t(lang, 'journeyAckHelp')}</p>
+      {(wrongLength || differs) && (
+        <p className="warning">{t(lang, differs ? 'journeyAckDifferent' : 'ackLengthWarning')}</p>
+      )}
+      {ack && !wrongLength && !differs && <p className="notice">{t(lang, 'ackSaved')}</p>}
+
+      <p>{t(lang, 'journeyPortal')}</p>
+      <div className="actions">
+        <a
+          className="secondary inline-link"
+          href="https://cybercrime.gov.in/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t(lang, 'openPortal')}
+        </a>
+        <button type="button" className="chip" onClick={() => setPortalDone(true)}>
+          {portalDone ? t(lang, 'journeyDone') : t(lang, 'journeyPortal')}
+        </button>
+      </div>
+      {(differs || portalDone) && <pre className="journey-pre">{texts.portalComplaint}</pre>}
+
+      <p>{t(lang, 'journeyPolice')}</p>
+      <div className="actions">
+        <button type="button" className="chip" onClick={() => setPoliceAsked(true)}>
+          {policeAsked ? t(lang, 'journeyDone') : t(lang, 'journeyPolice')}
+        </button>
+      </div>
+      <p className="fineprint">{t(lang, 'journeyPoliceNote')}</p>
+
+      <p>
+        {t(lang, 'refundPortal')}:{' '}
+        <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">
+          cybercrime.gov.in
+        </a>
+      </p>
+      <p className="fineprint">{fields.bank ? `${t(lang, 'bankQuestion')}: ${fields.bank}` : ''}</p>
+    </section>
+  );
+}

@@ -35,26 +35,53 @@ function scamLabel(fields, lang) {
   return table[fields.scamType] || table.other;
 }
 
-export function composeSummary(fields, lang = 'en') {
-  const amount = money(fields.amount, lang);
-  const when = display(fields.when, lang);
-  const bank = display(fields.bank, lang);
-  const ref = display(fields.ref, lang);
-  const scammer = display(fields.scammer, lang);
-  const scam = scamLabel(fields, lang);
-  if (lang === 'hi') {
-    return `आपने ${scam} के बारे में बताया। राशि: ${amount}। समय: ${when}। बैंक या ऐप: ${bank}। UPI संदर्भ: ${ref}। ठग का विवरण: ${scammer}। ${t(lang, 'noRecovery')}`;
-  }
-  return `You reported a ${scam}. Amount: ${amount}. Time: ${when}. Bank or app: ${bank}. UPI reference: ${ref}. Scammer detail: ${scammer}. ${t(lang, 'noRecovery')}`;
+function whenPhrase(value, lang) {
+  const label = display(value, lang);
+  if (label === t(lang, 'pending')) return label;
+  if (value && typeof value === 'object' && value.at) return `${label} (${value.at})`;
+  return label;
 }
 
-export function composeCall(fields, lang = 'en') {
+function paymentLine(payments, lang) {
+  const entries = Array.isArray(payments) ? payments : [];
+  const amounts = entries.map((payment) => money(payment?.amount, lang))
+    .filter((value) => value !== t(lang, 'pending'));
+  if (!amounts.length) return null;
+  const total = entries.reduce((sum, payment) => sum + (Number(payment?.amount) || 0), 0);
+  if (lang === 'hi') {
+    return `अतिरिक्त भुगतान: ${amounts.join(', ')}। कुल: ${money(total, lang)}।`;
+  }
+  return `Additional payments: ${amounts.join(', ')}. Total: ${money(total, lang)}.`;
+}
+
+export function composeSummary(fields, lang = 'en', payments = []) {
   const amount = money(fields.amount, lang);
-  const when = display(fields.when, lang);
+  const when = whenPhrase(fields.when, lang);
   const bank = display(fields.bank, lang);
   const ref = display(fields.ref, lang);
   const scammer = display(fields.scammer, lang);
   const scam = scamLabel(fields, lang);
+  const extra = paymentLine(payments, lang);
+  if (lang === 'hi') {
+    return [
+      `आपने ${scam} के बारे में बताया। राशि: ${amount}। समय: ${when}। बैंक या ऐप: ${bank}। UPI संदर्भ: ${ref}। ठग का विवरण: ${scammer}।`,
+      extra,
+    ].filter(Boolean).join(' ');
+  }
+  return [
+    `You reported a ${scam}. Amount: ${amount}. Time: ${when}. Bank or app: ${bank}. UPI reference: ${ref}. Scammer detail: ${scammer}.`,
+    extra,
+  ].filter(Boolean).join(' ');
+}
+
+export function composeCall(fields, lang = 'en', payments = []) {
+  const amount = money(fields.amount, lang);
+  const when = whenPhrase(fields.when, lang);
+  const bank = display(fields.bank, lang);
+  const ref = display(fields.ref, lang);
+  const scammer = display(fields.scammer, lang);
+  const scam = scamLabel(fields, lang);
+  const extra = paymentLine(payments, lang);
   if (lang === 'hi') {
     return [
       'नमस्ते, मुझे ऑनलाइन ठगी की रिपोर्ट करनी है।',
@@ -64,9 +91,9 @@ export function composeCall(fields, lang = 'en') {
       `बैंक या ऐप: ${bank}।`,
       `UPI संदर्भ संख्या: ${ref}।`,
       `ठग का UPI ID या नंबर: ${scammer}।`,
+      extra,
       'कृपया मेरी शिकायत दर्ज करें और स्वीकार संख्या दें।',
-      t(lang, 'noRecovery'),
-    ].join('\n');
+    ].filter(Boolean).join('\n');
   }
   return [
     'Hello, I am calling 1930 to report an online financial fraud.',
@@ -76,43 +103,45 @@ export function composeCall(fields, lang = 'en') {
     `Bank or app used: ${bank}.`,
     `UPI reference number: ${ref}.`,
     `Scammer UPI ID or number: ${scammer}.`,
+    extra,
     'Please register my complaint and give me an acknowledgement number.',
-    t(lang, 'noRecovery'),
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
-export function composeBankFreeze(fields, lang = 'en') {
+// This is a request to the bank or payment app, not a claim that this tool can
+// freeze money. Only the bank, the app, or 1930 can act on a fraudulent transfer.
+export function composeBankFreeze(fields, lang = 'en', payments = []) {
   const amount = money(fields.amount, lang);
-  const when = display(fields.when, lang);
+  const when = whenPhrase(fields.when, lang);
   const bank = display(fields.bank, lang);
   const ref = display(fields.ref, lang);
   const scammer = display(fields.scammer, lang);
+  const extra = paymentLine(payments, lang);
   if (lang === 'hi') {
     return [
-      'विषय: विवादित UPI भुगतान रोकने का अनुरोध',
-      `मैं ऑनलाइन ठगी का शिकार हूँ। मेरे ${bank} खाते से ${when} ${amount} का भुगतान हुआ।`,
+      'विषय: धोखाधड़ी वाले UPI भुगतान को फ्लैग करने का अनुरोध',
+      `मैं ऑनलाइन धोखाधड़ी का शिकार हूँ। ${bank} से ${when} ${amount} का भुगतान हुआ।`,
       `UPI संदर्भ: ${ref}। ठग का विवरण: ${scammer}।`,
-      'कृपया इस विवादित लेनदेन को फ्रीज या फ्लैग करें और मामले की जानकारी दें।',
-      'मैं OTP, PIN या CVV साझा नहीं करता।',
-      t(lang, 'cannotFreeze'),
-    ].join('\n');
+      extra,
+      'कृपया इस धोखाधड़ी वाले लेनदेन को फ्लैग करें और मामले की जानकारी दें।',
+    ].filter(Boolean).join('\n');
   }
   return [
-    'Subject: Request to freeze disputed UPI transfer',
-    `I am a victim of online fraud. A payment of ${amount} was made at ${when} using ${bank}.`,
+    'Subject: Flag this fraudulent UPI transfer',
+    `I am reporting a fraudulent UPI payment. A payment of ${amount} was made ${when} using ${bank}.`,
     `UPI reference: ${ref}. Scammer detail: ${scammer}.`,
-    'Please freeze or flag this disputed transaction and share the case reference with me.',
-    'I will not share an OTP, PIN or CVV with anyone.',
-    t(lang, 'cannotFreeze'),
-  ].join('\n');
+    extra,
+    'Please flag this fraudulent transaction and share the case reference with me.',
+  ].filter(Boolean).join('\n');
 }
 
-export function composePortalComplaint(fields) {
+export function composePortalComplaint(fields, payments = []) {
   const amount = money(fields.amount, 'en');
-  const when = display(fields.when, 'en');
+  const when = whenPhrase(fields.when, 'en');
   const bank = display(fields.bank, 'en');
   const ref = display(fields.ref, 'en');
   const scammer = display(fields.scammer, 'en');
+  const extra = paymentLine(payments, 'en');
   return [
     'Complaint to be filed at cybercrime.gov.in',
     `Category: Online financial fraud - ${scamLabel(fields, 'en')}.`,
@@ -123,18 +152,18 @@ export function composePortalComplaint(fields) {
     `3. Bank or payment app: ${bank}.`,
     `4. UPI reference number: ${ref}.`,
     `5. Scammer UPI ID or number: ${scammer}.`,
+    extra,
     '',
-    'I request the portal to register this complaint and share an acknowledgement number.',
-    'I understand that filing a complaint does not guarantee recovery of money.',
-  ].join('\n');
+    'Please register this complaint and share an acknowledgement number.',
+  ].filter(Boolean).join('\n');
 }
 
-export function composeAll(fields, lang = 'en') {
+export function composeAll(fields, lang = 'en', payments = []) {
   return {
-    summary: composeSummary(fields, lang),
-    call1930: composeCall(fields, lang),
-    bankFreeze: composeBankFreeze(fields, lang),
-    portalComplaint: composePortalComplaint(fields),
+    summary: composeSummary(fields, lang, payments),
+    call1930: composeCall(fields, lang, payments),
+    bankFreeze: composeBankFreeze(fields, lang, payments),
+    portalComplaint: composePortalComplaint(fields, payments),
   };
 }
 

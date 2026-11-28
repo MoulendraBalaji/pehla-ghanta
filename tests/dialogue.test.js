@@ -85,13 +85,14 @@ describe('compose with pending values', () => {
   it('includes 1930 and the cybercrime portal in the three outputs', () => {
     const texts = composeAll({ ...facts, ref: '123456789', scammer: 'a@ybl' }, 'en');
     expect(texts.call1930).toContain('1930');
-    expect(texts.bankFreeze).toContain('freeze');
+    expect(texts.bankFreeze.toLowerCase()).toContain('fraudulent');
     expect(texts.portalComplaint).toContain('cybercrime.gov.in');
   });
 
   it('never promises recovery', () => {
     const texts = composeAll({ ...facts, ref: '123456789', scammer: 'a@ybl' }, 'en');
-    expect(`${texts.call1930} ${texts.bankFreeze}`).not.toMatch(/guarantee|will recover|refund assured/i);
-    expect(texts.portalComplaint).toContain('does not guarantee recovery');
+    const all = `${texts.call1930} ${texts.bankFreeze} ${texts.portalComplaint}`;
+    expect(all).not.toMatch(/guarantee|will recover|refund assured/i);
+    expect(all).not.toContain('We cannot');
   });
 });

@@ -25,7 +25,7 @@ function Card({ title, text, lang, silent, stamp }) {
       return;
     }
     setNoVoice(false);
-    stopRef.current = speakText(text, lang, () => setNoVoice(true));
+    stopRef.current = speakText(text, lang, () => setNoVoice(true), () => setReading(false));
     setReading(true);
   };
 
@@ -48,8 +48,8 @@ function Card({ title, text, lang, silent, stamp }) {
   );
 }
 
-export default function ResultsPanel({ fields, lang = 'en', silent = false, stamp = false, share = false }) {
-  const texts = composeAll(fields, lang);
+export default function ResultsPanel({ fields, lang = 'en', payments = [], silent = false, stamp = false, share = false }) {
+  const texts = composeAll(fields, lang, payments);
   const shareHref = `https://wa.me/?text=${encodeURIComponent(`${texts.call1930}\n\n${texts.bankFreeze}`)}`;
   return (
     <section className="results" aria-labelledby="results-title">

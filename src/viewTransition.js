@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import features from './features.js';
 
 export function prefersReducedMotion() {
@@ -14,7 +15,7 @@ export function withSunWipe(update) {
   try {
     return document.startViewTransition(() => {
       started = true;
-      return update();
+      flushSync(update);
     });
   } catch {
     if (!started) return update();

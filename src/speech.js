@@ -115,7 +115,7 @@ export async function copyText(text) {
   }
 }
 
-export function speakText(text, lang = 'en', onNoVoice) {
+export function speakText(text, lang = 'en', onNoVoice, onEnd) {
   if (typeof window === 'undefined' || !window.speechSynthesis) {
     onNoVoice?.();
     return () => {};
@@ -137,14 +137,24 @@ export function speakText(text, lang = 'en', onNoVoice) {
     spoke = true;
     if (voicesTimer) window.clearTimeout(voicesTimer);
     window.speechSynthesis.cancel();
-    for (const chunk of chunks) {
+    chunks.forEach((chunk, index) => {
       const utterance = new SpeechSynthesisUtterance(chunk.trim());
       utterance.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
       const voice = voices.find((v) => v.lang.toLowerCase().startsWith(preferred));
       if (voice) utterance.voice = voice;
       utterance.rate = 0.95;
+      // Only the final chunk reports completion. Earlier onend events would
+      // make the UI think the whole report had finished after one sentence.
+      if (index === chunks.length - 1) {
+        utterance.onend = () => {
+          if (!cancelled) onEnd?.();
+        };
+        utterance.onerror = () => {
+          if (!cancelled) onNoVoice?.();
+        };
+      }
       window.speechSynthesis.speak(utterance);
-    }
+    });
   };
 
   if (window.speechSynthesis.getVoices().length) {

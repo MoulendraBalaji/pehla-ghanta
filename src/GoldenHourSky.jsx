@@ -2,10 +2,12 @@ import React from 'react';
 
 const CYCLE_MS = 3 * 60 * 60 * 1000;
 
-export default function GoldenHourSky({ now = Date.now() }) {
-  const elapsed = ((now % CYCLE_MS) + CYCLE_MS) % CYCLE_MS;
+export default function GoldenHourSky({ now = Date.now(), startedAt = now }) {
+  const current = Number.isFinite(now) ? now : Date.now();
+  const start = Number.isFinite(startedAt) ? startedAt : current;
+  const elapsed = Math.min(CYCLE_MS, Math.max(0, current - start));
   const progress = elapsed / CYCLE_MS;
-  const dusk = Math.floor(now / 30_000) % 2 === 1;
+  const dusk = progress >= 1;
   const x = 20 + 400 * progress;
   const y = 130 - 105 * Math.sin(Math.PI * progress);
 

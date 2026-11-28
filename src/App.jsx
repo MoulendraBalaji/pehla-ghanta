@@ -55,6 +55,9 @@ export default function App() {
   const inputRef = useRef(null);
   const summaryRef = useRef(null);
   const demoTimer = useRef(null);
+  const phaseRef = useRef(state.phase);
+  const currentRef = useRef(state.current);
+  const manualStopRef = useRef(false);
   const now = useNow(1000);
   const skyNow = useNow(30_000);
   const support = useMemo(() => getRecognitionSupport(), []);
@@ -99,13 +102,15 @@ export default function App() {
     let facts = null;
     let warnings = [];
     let redacted = false;
+    let safeText = '';
 
     if (text && !options.skip) {
       const extraction = extractFacts(text, { now: at });
       facts = extraction.fields;
       warnings = extraction.warnings;
       redacted = extraction.redacted;
-      setWords((previous) => [...previous, ...text.split(/\s+/).filter(Boolean)].slice(-40));
+      safeText = extraction.safeText || text;
+      setWords((previous) => [...previous, ...safeText.split(/\s+/).filter(Boolean)].slice(-40));
       if (options.fromMic && whisper && typeof navigator.vibrate === 'function') navigator.vibrate(35);
     }
     if (state.phase === 'GREET' && !options.skip) {
@@ -113,13 +118,13 @@ export default function App() {
     }
     dispatch({
       type: 'STORY',
-      text,
+      text: safeText,
       facts,
       warnings,
       redacted,
       skip: Boolean(options.skip),
       now: at,
-      field: options.field,
+      field: options.field || (phaseRef.current === 'ASK' ? currentRef.current : undefined),
     });
     setInput('');
     setInterim('');
@@ -131,24 +136,42 @@ export default function App() {
   }, [handleSubmit]);
 
   useEffect(() => {
+    phaseRef.current = state.phase;
+    currentRef.current = state.current;
+    if (state.phase === 'RESULTS') {
+      manualStopRef.current = true;
+      recognitionRef.current?.stop();
+      setListening(false);
+    }
+  }, [state.phase, state.current]);
+
+  useEffect(() => {
     if (!support.supported || !micEnabled) {
       recognitionRef.current = null;
       return undefined;
     }
+    let disposed = false;
     const recognition = createRecognition({
       lang: lang === 'hi' ? 'hi-IN' : 'en-IN',
-      whisper: features.whisperMode && whisper,
+      whisper: (features.whisperMode && whisper) || features.voiceLoop,
       onInterim: (partial) => {
         setInterim(partial);
         setRippleKey((value) => value + 1);
       },
       onFinal: (finalText) => {
         setRippleKey((value) => value + 1);
-        submitRef.current(finalText, { fromMic: true });
+        submitRef.current(finalText, {
+          fromMic: true,
+          field: phaseRef.current === 'ASK' ? currentRef.current : undefined,
+        });
+        if (features.voiceLoop && phaseRef.current !== 'RESULTS' && !disposed) {
+          recognitionRef.current?.stop();
+        }
       },
       onError: (error) => {
         setListening(false);
         if (/not-allowed|service-not-allowed|denied/i.test(error)) {
+          manualStopRef.current = true;
           setMicEnabled(false);
           track('mic_fallback');
           setNotice(t(lang, 'micDenied'));
@@ -156,10 +179,18 @@ export default function App() {
           setNotice(t(lang, 'micUnsupported'));
         }
       },
-      onEnd: () => setListening(false),
+      onEnd: () => {
+        setListening(false);
+        if (disposed || manualStopRef.current || !features.voiceLoop || !micEnabled) return;
+        if (phaseRef.current === 'RESULTS') return;
+        if (recognitionRef.current?.start()) setListening(true);
+      },
     });
     recognitionRef.current = recognition;
-    return () => recognition?.stop();
+    return () => {
+      disposed = true;
+      recognition?.stop();
+    };
   }, [support.supported, micEnabled, lang, whisper]);
 
   useEffect(() => () => window.clearInterval(demoTimer.current), []);
@@ -170,9 +201,11 @@ export default function App() {
       return;
     }
     if (listening) {
+      manualStopRef.current = true;
       recognitionRef.current.stop();
       setListening(false);
     } else {
+      manualStopRef.current = false;
       setListening(recognitionRef.current.start());
     }
   };
@@ -229,14 +262,14 @@ export default function App() {
 
   const remaining = timeLeft(state.startedAt, now);
   const totalPayments = state.payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-  const summary = composeSummary(state.fields, lang);
+  const summary = composeSummary(state.fields, lang, state.payments);
   const question = state.phase === 'ASK' && state.current
     ? t(lang, QUESTION_KEYS[state.current])
     : t(lang, 'storyPrompt');
 
   return (
     <div className={features.design ? 'shell design-on' : 'shell'}>
-      {features.design && <GoldenHourSky now={skyNow} />}
+      {features.design && <GoldenHourSky now={skyNow} startedAt={state.startedAt} />}
       <header className="topbar">
         <div>
           <p className="eyebrow">{t(lang, 'tagline')}</p>
@@ -284,6 +317,10 @@ export default function App() {
           <h2>{t(lang, 'storyPrompt')}</h2>
           <button type="button" className="primary" onClick={() => {
             dispatch({ type: 'GREET', startedAt: Date.now() });
+            if (features.voiceLoop && micEnabled && support.supported && recognitionRef.current && !listening) {
+              manualStopRef.current = false;
+              setListening(recognitionRef.current.start());
+            }
             track('greet');
           }}>
             {t(lang, 'start')}
@@ -400,6 +437,7 @@ export default function App() {
           <button type="button" className="primary" onClick={showResults}>
             {t(lang, 'seeResults')}
           </button>
+          {features.voiceLoop && <p className="hint">{t(lang, 'sayYes')}</p>}
         </section>
       )}
 
@@ -412,6 +450,7 @@ export default function App() {
             <ResultsPanel
               fields={state.fields}
               lang={lang}
+              payments={state.payments}
               silent={features.whisperMode && whisper}
               stamp={features.design}
               share={features.whatsapp}
@@ -420,7 +459,7 @@ export default function App() {
               <Journey
                 lang={lang}
                 fields={state.fields}
-                texts={composeAll(state.fields, lang)}
+                texts={composeAll(state.fields, lang, state.payments)}
                 ack={ack}
                 savedAck={savedRef.current?.ack || ''}
                 onAck={setAck}
@@ -433,8 +472,6 @@ export default function App() {
       <footer className="footer">
         <button type="button" className="link" onClick={clearEverything}>{t(lang, 'clearAll')}</button>
         <p className="fineprint">{t(lang, storageOk ? 'savedNote' : 'savedFallback')}</p>
-        <p className="fineprint">{t(lang, 'noRecovery')}</p>
-        <p className="fineprint">{t(lang, 'cannotFreeze')}</p>
         {features.factFlight && <p className="fineprint">{t(lang, 'factFlightNote')}</p>}
         {features.sunWipe && <p className="fineprint">{t(lang, 'sunWipeNote')}</p>}
         {features.llm && <p className="fineprint">{t(lang, 'llmNote')}</p>}

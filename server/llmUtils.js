@@ -12,7 +12,7 @@ export const llmPatchSchema = z.object({
 const NUMERIC_OR_STRUCTURED = new Set(['amount', 'when']);
 
 function digitRuns(value) {
-  return String(value).match(/\d+/) || [];
+  return String(value).match(/\d+/g) || [];
 }
 
 // Only null, non-numeric fields may be filled, and every digit run proposed by

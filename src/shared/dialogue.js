@@ -1,4 +1,4 @@
-import { extractFacts, firstMissing, mergeFields } from './engine.js';
+import { extractFacts, firstMissing, mergeFields, redact } from './engine.js';
 import { emptyFields, FIELD_ORDER } from './schema.js';
 
 export const QUESTION_KEYS = Object.freeze({
@@ -8,6 +8,46 @@ export const QUESTION_KEYS = Object.freeze({
   ref: 'refQuestion',
   scammer: 'scammerQuestion',
 });
+
+export function tidy(input) {
+  return String(input ?? '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s,;:.!?\-–—]+|[\s,;:.!?\-–—]+$/g, '')
+    .trim();
+}
+
+export const SKIP_PHRASES = Object.freeze([
+  'skip', 'skip for now', 'chhod do', 'chhodo', 'chhod dijiye',
+  'pata nahi', 'pata nahin', 'nahi pata', 'nahin pata', 'malum nahi', 'malum nahin',
+  "i don't know", 'i dont know', 'dont know', 'no idea', 'not sure',
+  'स्किप', 'छोड़ दो', 'छोड़ दें', 'नहीं पता', 'पता नहीं', 'पता नहीं है', 'मालूम नहीं',
+]);
+
+export const YES_PHRASES = Object.freeze([
+  'yes', 'yes please', 'haan', 'ha', 'हाँ', 'हां', 'हाँ जी', 'हां जी',
+  'correct', 'that sounds right', 'theek hai', 'ठीक है', 'ok', 'okay', 'ओके',
+]);
+
+const SKIP_SET = new Set(SKIP_PHRASES.map((phrase) => tidy(phrase).toLowerCase()));
+const YES_SET = new Set(YES_PHRASES.map((phrase) => tidy(phrase).toLowerCase()));
+
+export function isSkipPhrase(input) {
+  return SKIP_SET.has(tidy(input).toLowerCase());
+}
+
+export function isYesPhrase(input) {
+  return YES_SET.has(tidy(input).toLowerCase());
+}
+
+function tidyRef(text) {
+  return tidy(text)
+    .replace(/^(?:(?:upi|txn|transaction|reference|ref|रिफरेंस|रिफ)\s*){0,2}(?:number|no\.?|id)?\s*[:\-]?\s*/i, '')
+    .replace(/\s+/g, '');
+}
+
+function looksLikeRef(value, raw) {
+  return raw.split(/\s+/).length <= 4 && /^[A-Za-z0-9._:-]{6,40}$/.test(value);
+}
 
 export function createInitialState(startedAt = Date.now(), saved = null) {
   const base = {
@@ -61,19 +101,64 @@ export function dialogueReducer(state, action) {
       let fields = { ...state.fields };
       let warnings = state.warnings;
       let redacted = state.redacted;
+      const rawText = action.text ? tidy(action.text) : '';
+      const safe = rawText ? redact(rawText) : { text: rawText, changed: false, warnings: [] };
+      const safeText = tidy(safe.text);
 
-      if (action.facts) {
-        fields = mergeFields(fields, action.facts);
-      } else if (action.text && action.text.trim()) {
-        const extraction = extractFacts(action.text, { now: action.now || new Date() });
-        fields = mergeFields(fields, extraction.fields);
-        warnings = addWarnings(warnings, extraction.warnings, action.warnings);
-        redacted = redacted || extraction.redacted || Boolean(action.redacted);
+      if (safe.changed || action.redacted) redacted = true;
+      if (safe.changed) {
+        warnings = addWarnings(warnings, safe.warnings, action.warnings);
       } else if (action.warnings?.length) {
         warnings = addWarnings(warnings, action.warnings);
       }
 
-      if (action.skip && target) fields = { ...fields, [target]: 'pending' };
+      if (action.skip || isSkipPhrase(safeText)) {
+        if (target) fields = { ...fields, [target]: 'pending' };
+        const { current, phase } = nextPhase(fields);
+        return { ...state, fields, warnings, redacted, current, phase };
+      }
+
+      if (isYesPhrase(safeText)) {
+        if (state.phase === 'CONFIRM') {
+          return { ...state, phase: 'RESULTS', current: null, warnings, redacted };
+        }
+        const { current, phase } = nextPhase(fields);
+        return { ...state, warnings, redacted, current, phase };
+      }
+
+      if (action.facts) {
+        fields = mergeFields(fields, action.facts);
+      } else if (safeText) {
+        const extraction = extractFacts(safeText, { now: action.now || new Date() });
+        fields = mergeFields(fields, extraction.fields);
+        warnings = addWarnings(warnings, extraction.warnings, action.warnings);
+        redacted = redacted || extraction.redacted || Boolean(action.redacted);
+      }
+
+      // Free-text answers must survive when the extractor cannot name them:
+      // "Saraswat Co-operative Bank", "morning around eight", or an
+      // alphanumeric transaction reference are all valid answers.
+      if (target && safeText) {
+        const missing = fields[target] === null || fields[target] === undefined || fields[target] === '';
+        if (missing) {
+          if (target === 'when') {
+            fields.when = { label: safeText, at: null };
+          } else if (target === 'amount') {
+            const numeric = safeText.replace(/,/g, '');
+            if (/^\d+(?:\.\d+)?$/.test(numeric)) fields.amount = Number(numeric);
+          } else if (target === 'ref') {
+            const refValue = tidyRef(safeText);
+            if (looksLikeRef(refValue, safeText)) fields.ref = refValue;
+          } else {
+            fields[target] = safeText;
+          }
+        }
+        if (target === 'ref') {
+          const refValue = tidyRef(safeText);
+          if (looksLikeRef(refValue, safeText)) fields.ref = refValue;
+        }
+      }
+
       const { current, phase } = nextPhase(fields);
       return { ...state, fields, warnings, redacted, current, phase };
     }

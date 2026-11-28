@@ -46,6 +46,24 @@ const SCALES = Object.freeze({
 const CURRENCY_TOKENS = new Set(['₹', 'rs', 'rs.', 'rupee', 'rupees', 'रुपये', 'रुपया', 'रुपय', 'रु', 'रु.']);
 const JOINERS = new Set(['and', 'अंद', 'और']);
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Word boundaries based on \b fail for Devanagari and other scripts. Match on
+// Unicode letters/marks instead, so "कल" does not match inside "कलेक्ट".
+export function word(alts) {
+  const values = (Array.isArray(alts) ? alts : [alts]).map((value) => escapeRegex(String(value)));
+  return new RegExp(`(?<![\\p{L}\\p{M}])(?:${values.join('|')})(?![\\p{L}\\p{M}])`, 'iu');
+}
+
+export function aliasIndex(text, alias) {
+  const match = word([alias]).exec(String(text));
+  return match ? match.index : -1;
+}
+
+const JUST_NOW = 'just now';
+const YESTERDAY = 'yesterday';
+const TODAY = 'today';
+const AGO = 'ago';
+
 const scalePattern = Object.keys(SCALES).map(escapeRegex).join('|');
 const wordTokenSet = new Set([...Object.keys(UNITS), ...Object.keys(SCALES), ...CURRENCY_TOKENS, ...JOINERS]);
 
@@ -90,9 +108,25 @@ export function extractAmount(input) {
     const value = toNumber(match[1]);
     if (value !== null) candidates.push({ score: 11, value });
   }
-  for (const match of text.matchAll(new RegExp(`\\b([\\d,]+(?:\\.\\d+)?)\\s*(?:${scalePattern})\\b`, 'gi'))) {
+  const numberPattern = '[\\d,]+(?:\\.\\d+)?';
+  const scaleWithBoundary = `(?:${scalePattern})(?![\\p{L}\\p{M}])`;
+  const amountPair = `${numberPattern}\\s*${scaleWithBoundary}`;
+  const compoundPattern = new RegExp(
+    `(?<![\\p{L}\\p{M}])(${amountPair}(?:\\s*(?:and|अंद|और)?\\s*${amountPair})+)`,
+    'giu',
+  );
+  const pairPattern = new RegExp(`(${numberPattern})\\s*(${scalePattern})(?![\\p{L}\\p{M}])`, 'giu');
+  for (const match of text.matchAll(compoundPattern)) {
+    let total = 0;
+    for (const pair of match[1].matchAll(pairPattern)) {
+      const value = toNumber(pair[1]);
+      if (value !== null) total += value * SCALES[pair[2].toLowerCase()];
+    }
+    if (total > 0) candidates.push({ score: 11, value: total });
+  }
+  for (const match of text.matchAll(new RegExp(`\\b(${numberPattern})\\s*${scaleWithBoundary}`, 'giu'))) {
     const value = toNumber(match[1]);
-    const scaleMatch = match[0].match(new RegExp(`(${scalePattern})\\b`, 'i'));
+    const scaleMatch = match[0].match(new RegExp(`(${scalePattern})(?![\\p{L}\\p{M}])`, 'iu'));
     if (value !== null && scaleMatch) candidates.push({ score: 10, value: value * SCALES[scaleMatch[1].toLowerCase()] });
   }
 
@@ -110,7 +144,7 @@ export function extractAmount(input) {
 
   tokens.forEach((token, index) => {
     const nearby = tokens.slice(Math.max(0, index - 2), index + 3).join(' ');
-    const looksTemporal = /(minute|hour|day|ago|पहले|मिनट|घंटे|दिन)/.test(nearby);
+    const looksTemporal = /(minute|hour|day|ago|pehle|पहले|मिनट|घंटे|घंटा|दिन|ghante?|din)/.test(nearby);
     if (/^\d[\d,]*(?:\.\d+)?$/.test(token)) {
       flushRun();
       const value = toNumber(token);
@@ -150,28 +184,44 @@ function istTimestamp(now, hours, minutes, meridiem, text) {
   };
 }
 
+const JUST_NOW_RE = word([JUST_NOW, 'right now', 'abhi', 'अभी']);
+const YESTERDAY_RE = word([YESTERDAY, 'kal', 'कल']);
+const TODAY_RE = word([TODAY, 'aaj', 'आज']);
+const RELATIVE_SUFFIX_RE = word([AGO, 'पहले', 'pehle']);
+
+const RELATIVE_UNITS = new Map([
+  ['minute', 'minute'], ['minutes', 'minute'], ['min', 'minute'], ['mins', 'minute'],
+  ['मिनट', 'minute'], ['मिंट', 'minute'],
+  ['hour', 'hour'], ['hours', 'hour'], ['hr', 'hour'], ['hrs', 'hour'],
+  ['ghanta', 'hour'], ['ghante', 'hour'], ['घंटा', 'hour'], ['घंटे', 'hour'],
+  ['day', 'day'], ['days', 'day'], ['din', 'day'], ['दिन', 'day'],
+]);
+const RELATIVE_UNIT_RE = word([...RELATIVE_UNITS.keys()]);
+const RELATIVE_RE = new RegExp(
+  `(?<![\\p{L}\\p{N}])(\\d{1,4})\\s*(${RELATIVE_UNIT_RE.source})(?:\\s+${RELATIVE_SUFFIX_RE.source})?`,
+  'iu',
+);
+
 export function extractTime(input, now = new Date()) {
   const text = normalize(input).toLowerCase();
   if (!text) return null;
 
-  if (/\babhi\b|अभी|\bjust now\b|\bright now\b/.test(text)) {
-    return { label: 'just now', at: now.toISOString() };
+  if (JUST_NOW_RE.test(text)) {
+    return { label: JUST_NOW, at: now.toISOString() };
   }
-  if (/\bkal\b|कल|yesterday/.test(text)) {
-    return { label: 'yesterday', at: new Date(now.getTime() - 86_400_000).toISOString() };
+  if (YESTERDAY_RE.test(text)) {
+    return { label: YESTERDAY, at: new Date(now.getTime() - 86_400_000).toISOString() };
   }
-  if (/\baaj\b|आज|\btoday\b/.test(text) && !/(?:ago|पहले)/.test(text)) {
-    return { label: 'today', at: now.toISOString() };
+  if (TODAY_RE.test(text) && !RELATIVE_SUFFIX_RE.test(text)) {
+    return { label: TODAY, at: now.toISOString() };
   }
 
-  const relative = /(?:^|\s)(\d{1,4})\s*(minutes?|mins?|hours?|hrs?|days?|मिनट|मिंट|घंटे|घंटा|दिन)(?:\s+(?:ago|पहले))?/i.exec(text);
-  if (relative && /(ago|पहले)/.test(text)) {
+  const relative = RELATIVE_RE.exec(text);
+  if (relative && RELATIVE_SUFFIX_RE.test(text)) {
     const amount = Number(relative[1]);
-    const unit = relative[2].toLowerCase();
-    const isHour = /hour|hrs|घंटे|घंटा/.test(unit);
-    const isDay = /day|दिन/.test(unit);
-    const ms = amount * (isDay ? 86_400_000 : isHour ? 3_600_000 : 60_000);
-    const label = `${amount} ${isDay ? 'day' : isHour ? 'hour' : 'minute'}${amount === 1 ? '' : 's'} ago`;
+    const unit = RELATIVE_UNITS.get(relative[2].toLowerCase()) || 'minute';
+    const ms = amount * (unit === 'day' ? 86_400_000 : unit === 'hour' ? 3_600_000 : 60_000);
+    const label = `${amount} ${unit}${amount === 1 ? '' : 's'} ${AGO}`;
     return { label, at: new Date(now.getTime() - ms).toISOString() };
   }
 
@@ -188,8 +238,12 @@ const REF_WORDS = /ref|reference|upi|txn|transaction|ट्रांजैक्
 const PHONE_WORDS = /phone|mobile|number|नंबर|मोबाइल/i;
 const EMAIL_DOMAINS = /gmail|yahoo|outlook|hotmail|icloud|proton/i;
 
+export function collapseDigitGroups(input) {
+  return String(input).replace(/(?<=\d)[\s-]+(?=\d)/g, '');
+}
+
 export function extractIds(input) {
-  const text = normalize(input).toLowerCase();
+  const text = collapseDigitGroups(normalize(input).toLowerCase());
   const result = { ref: null, phone: null, upiId: null, discardedAadhaar: false };
   if (!text) return result;
 
@@ -209,9 +263,13 @@ export function extractIds(input) {
     }
     const nearRef = REF_WORDS.test(context);
     const nearPhone = PHONE_WORDS.test(context);
-    const isPhone = digits.length === 10 && /^[6-9]/.test(digits);
-    if (isPhone && (nearPhone || !nearRef)) {
-      if (!result.phone) result.phone = digits;
+    let phoneCandidate = null;
+    if (digits.length === 10 && /^[6-9]/.test(digits)) phoneCandidate = digits;
+    else if (digits.length === 12 && digits.startsWith('91') && /^[6-9]/.test(digits[2])) {
+      phoneCandidate = digits.slice(2);
+    }
+    if (phoneCandidate && (nearPhone || !nearRef)) {
+      if (!result.phone) result.phone = phoneCandidate;
       continue;
     }
     if (digits.length >= 9 && digits.length <= 18) {
@@ -224,36 +282,67 @@ export function extractIds(input) {
 }
 
 const BANK_ALIASES = Object.freeze([
-  { name: 'HDFC Bank', aliases: ['hdfc', 'एचडीएफसी'] },
-  { name: 'ICICI Bank', aliases: ['icici', 'आईसीआईसीआई'] },
+  { name: 'HDFC Bank', aliases: ['hdfc bank', 'hdfc', 'एचडीएफसी'] },
+  { name: 'ICICI Bank', aliases: ['icici bank', 'icici', 'आईसीआईसीआई'] },
   { name: 'State Bank of India', aliases: ['state bank of india', 'sbi', 'एसबीआई', 'स्टेट बैंक'] },
   { name: 'Axis Bank', aliases: ['axis bank', 'axis', 'एक्सिस'] },
-  { name: 'Kotak Mahindra Bank', aliases: ['kotak', 'कोटक'] },
+  { name: 'Kotak Mahindra Bank', aliases: ['kotak mahindra bank', 'kotak', 'कोटक'] },
   { name: 'Yes Bank', aliases: ['yes bank', 'yesbank', 'येस बैंक'] },
-  { name: 'IndusInd Bank', aliases: ['indusind', 'इंडसइंड'] },
+  { name: 'IndusInd Bank', aliases: ['indusind bank', 'indusind', 'इंडसइंड'] },
   { name: 'Bank of Baroda', aliases: ['bank of baroda', 'bob', 'बैंक ऑफ बड़ौदा'] },
   { name: 'Bank of India', aliases: ['bank of india', 'boi'] },
-  { name: 'Canara Bank', aliases: ['canara', 'कैनरा'] },
+  { name: 'Canara Bank', aliases: ['canara bank', 'canara', 'कैनरा'] },
   { name: 'Punjab National Bank', aliases: ['punjab national bank', 'pnb', 'पीएनबी'] },
-  { name: 'Union Bank of India', aliases: ['union bank', 'यूनियन बैंक'] },
-  { name: 'IDFC First Bank', aliases: ['idfc', 'आईडीएफसी'] },
+  { name: 'Union Bank of India', aliases: ['union bank of india', 'union bank', 'यूनियन बैंक'] },
+  { name: 'IDFC First Bank', aliases: ['idfc first bank', 'idfc', 'आईडीएफसी'] },
+  { name: 'Federal Bank', aliases: ['federal bank', 'federal', 'फेडरल बैंक'] },
+  { name: 'Central Bank of India', aliases: ['central bank of india', 'central bank'] },
+  { name: 'Indian Bank', aliases: ['indian bank'] },
+  { name: 'Indian Overseas Bank', aliases: ['indian overseas bank', 'iob'] },
+  { name: 'UCO Bank', aliases: ['uco bank', 'uco'] },
+  { name: 'Bank of Maharashtra', aliases: ['bank of maharashtra'] },
+  { name: 'Punjab and Sind Bank', aliases: ['punjab and sind bank', 'punjab & sind bank', 'psb'] },
+  { name: 'Jammu and Kashmir Bank', aliases: ['jammu and kashmir bank', 'j&k bank'] },
+  { name: 'Karnataka Bank', aliases: ['karnataka bank'] },
+  { name: 'Karur Vysya Bank', aliases: ['karur vysya bank'] },
+  { name: 'RBL Bank', aliases: ['rbl bank', 'rbl'] },
+  { name: 'DCB Bank', aliases: ['dcb bank', 'dcb'] },
+  { name: 'City Union Bank', aliases: ['city union bank'] },
+  { name: 'South Indian Bank', aliases: ['south indian bank'] },
+  { name: 'AU Small Finance Bank', aliases: ['au small finance bank', 'au bank'] },
+  { name: 'Equitas Small Finance Bank', aliases: ['equitas small finance bank', 'equitas'] },
+  { name: 'ESAF Small Finance Bank', aliases: ['esaf small finance bank', 'esaf'] },
+  { name: 'Ujjivan Small Finance Bank', aliases: ['ujjivan small finance bank', 'ujjivan'] },
   { name: 'PhonePe', aliases: ['phonepe', 'फोनपे', 'फोन पे'] },
   { name: 'Paytm', aliases: ['paytm', 'पेटीएम'] },
   { name: 'Google Pay', aliases: ['google pay', 'gpay', 'जीपे', 'गूगल पे'] },
   { name: 'BHIM', aliases: ['bhim', 'भीम'] },
   { name: 'Amazon Pay', aliases: ['amazon pay', 'अमेजन पे'] },
+  { name: 'MobiKwik', aliases: ['mobikwik', 'mobiwik'] },
+  { name: 'Freecharge', aliases: ['freecharge'] },
+  { name: 'CRED', aliases: ['cred'] },
+  { name: 'Razorpay', aliases: ['razorpay'] },
+  { name: 'BharatPe', aliases: ['bharatpe'] },
+  { name: 'Samsung Pay', aliases: ['samsung pay'] },
+  { name: 'Airtel Payments Bank', aliases: ['airtel payments bank', 'airtel payment bank', 'airtel'] },
 ]);
 
 const ALIAS_LOOKUP = BANK_ALIASES.flatMap((bank) =>
   bank.aliases.map((alias) => ({ name: bank.name, alias: alias.toLowerCase(), length: alias.length })),
 ).sort((a, b) => b.length - a.length);
 
+const UPI_HANDLE_PATTERN = /[\p{L}\p{N}._-]+@[\p{L}\p{N}.-]+/giu;
+
+function stripUpiHandles(text) {
+  return text.replace(UPI_HANDLE_PATTERN, ' ');
+}
+
 export function detectBank(input) {
-  const text = normalize(input).toLowerCase();
+  const text = stripUpiHandles(normalize(input).toLowerCase());
   if (!text) return null;
   const matches = ALIAS_LOOKUP
     .map((entry) => {
-      const index = text.indexOf(entry.alias);
+      const index = aliasIndex(text, entry.alias);
       return index < 0 ? null : { ...entry, index, score: -index + entry.length / 1000 };
     })
     .filter(Boolean)
@@ -271,6 +360,11 @@ export function detectScamType(input) {
   return 'other';
 }
 
+// A spoken OTP is often separated from its number by filler words. This pass
+// runs before the card pattern, but skips currency-attached numbers so an
+// amount like "5000 rupees" is not mistaken for a secret.
+const looseOtp = /((?<![\p{L}\p{M}])(?:otp|one time password|ओटीपी)(?![\p{L}\p{M}])[^\d]{0,40}?)(?<![\p{L}\p{M}])(\d{3,12})(?!\d)(?!\s*(?:₹|rs\.?|rupees?|रुपये?|रु\.?))/giu;
+
 export function redact(input = '') {
   let text = normalize(input);
   let changed = false;
@@ -279,6 +373,11 @@ export function redact(input = '') {
   text = text.replace(otpPattern, (_all, prefix, keyword) => {
     changed = true;
     return `${prefix}${keyword} [REDACTED]`;
+  });
+  text = text.replace(looseOtp, (all, prefix) => {
+    if (/[.!?]|\b(?:ref|reference|upi|txn|transaction|pin|cvv|card)\b/i.test(prefix)) return all;
+    changed = true;
+    return `${prefix}[REDACTED]`;
   });
 
   const cardWords = /\b(card|credit|debit|atm|कार्ड)\b/i.test(text);
@@ -309,6 +408,7 @@ export function extractFacts(input, { now = new Date() } = {}) {
     fields,
     warnings,
     redacted: safe.changed,
+    safeText: text,
     evidence: { upiId: ids.upiId, phone: ids.phone },
   };
 }

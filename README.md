@@ -123,7 +123,7 @@ React 18 UI                     Express 4 + helmet + compression
                    compose.js     fixed EN/HI templates
                    schema.js      zod schemas + field order
                    strings.js     all UI strings
-                   uiStrings.js   Signal on Night copy (in runtime image)
+                   uiStrings.js   First Hour Desk copy (in runtime image)
 ```
 
 The shared modules are free of React, DOM and network calls, so the same code runs in the browser, in the API handlers and under vitest without mocks. `App.jsx` calls `extractFacts()` directly on submit; if the server is stopped the whole intake and results flow still works. The API exists for integrations and the Docker smoke test, not as a UI dependency.
@@ -187,10 +187,10 @@ Each receipt card has **Copy** (Clipboard API with hidden-textarea fallback), a 
 
 ## Dictation and auto-send
 
-The TELL screen shows a **Wispr Flow ready** pill and a normal `textarea`. Start Flow or the keyboard mic key, dictate in a mix of Hindi and English, then check the words and press Send. Words the engine understood are mirrored as highlights underneath the box; the source of truth is always the editable text.
+The TELL screen shows a plain **ready** label and a normal `textarea`. Start Flow or the keyboard mic key, dictate in a mix of Hindi and English, then check the words and press Send. Words the engine understood are mirrored as underlined annotations underneath the box; the source of truth is always the editable text.
 
-- **Burst auto-send** is on by default. A long dictated burst (≥8 new characters) starts a 2.5-second ring; if the person pauses, the answer submits itself.
-- A small edit, deletion, correction, manual **Cancel**, or toggling auto-send off stops the ring. One- and two-character changes never start it.
+- **Burst auto-send** is on by default. A long dictated burst (≥8 new characters) starts a 2.5-second progress rule; if the person pauses, the answer submits itself.
+- A small edit, deletion, correction, manual **Cancel**, or toggling auto-send off stops the rule. One- and two-character changes never start it.
 - **Quiet mode** (on by default) suppresses read-aloud, sound and vibration, and hides the speaker button. It also reads the legacy `whisper` key from older saved cases.
 - **Speaker button** in the header speaks only on tap; there is no autoplay path. Opt-in confirmation sound and haptics are gesture-gated and silent under quiet mode.
 - The help sheet is lazy-loaded, traps focus and restores focus to its opener on Escape.
@@ -202,8 +202,8 @@ The TELL screen shows a **Wispr Flow ready** pill and a normal `textarea`. Start
 `Countdown.jsx` owns its own one-second timer, so the rest of the app does **not** re-render every second.
 
 - The interval stops when `document.hidden` is true and restarts/recomputes on `visibilitychange`.
-- It sets `document.documentElement.dataset.level` (`calm`, `warn`, `hot`, `critical`) to drive heartbeat timing: 2.4 s → 1.6 s → 1 s → 0.7 s.
-- Teko tabular digits animate a 180 ms tick inside an SVG ring (`stroke-dashoffset`); only transform, opacity and the ring dash animate.
+- It sets `document.documentElement.dataset.level` (`calm`, `warn`, `hot`, `critical`) to change the colour of the countdown rule. There is no sound, pulse or heartbeat.
+- Teko tabular digits animate a 180 ms tick; the remaining time is a linear rule. Only transform, opacity and rule width animate — no SVG ring.
 - `role="timer" aria-live="off"` keeps it out of the announcement stream; a separate sr-only region announces at 10, 5 and 1 minute and on expiry.
 - When time runs out the digits are replaced with the localized “Report now, it still helps” message. The screen never locks and the case is never discarded.
 
@@ -221,12 +221,12 @@ The TELL screen shows a **Wispr Flow ready** pill and a normal `textarea`. Start
 
 ## Accessibility and fallbacks
 
-- **Touch:** ≥48 px tap targets, 20 px gutters (16 px at ≤359 px), 4 px grid (`--s1`…`--s7`), 24 px cards, 16 px controls, 999 px pills, 4 px receipts, `env(safe-area-inset-*)` padding.
-- **Text:** **A+** cycles 100% → 118% → 136% and persists in `pg.textScale`. Body text is Hind 1.0625 rem / 1.55 (Hindi 1.125 rem / 1.75); labels 0.75 rem; receipt text is IBM Plex Mono 0.875 rem.
+- **Touch:** ≥48 px tap targets, 20 px gutters (16 px at ≤359 px), 4 px grid (`--s1`…`--s7`), a single 6 px surface radius, `env(safe-area-inset-*)` padding.
+- **Text:** **A+** cycles 100% → 118% → 136% and persists in `pg.textScale`. Body text is Hind 1.0625 rem / 1.55 (Hindi 1.125 rem / 1.75); labels 0.75 rem; reference numbers and report text are IBM Plex Mono 0.875 rem.
 - **Language:** EN | हिं chips by default; Telugu and Tamil are behind flags and lazy-loaded. `document.documentElement.lang` follows the selected language.
 - **Focus:** moving to a new screen focuses its `h1` (`tabIndex=-1`). Only the current question, notices/toasts and the sr-only countdown use live regions. Everything is keyboard reachable with a visible 3 px focus ring.
-- **Motion:** `--ease-out`, `--ease-spring` and `--d1`…`--d4`; only transform/opacity plus receipt clip-path and ring dash animate. Under `prefers-reduced-motion` every animation and transition is `none`.
-- **Contrast:** all 15 audited pairs pass AA normal (≥4.5:1); the lowest is `signal / night-2` at 5.66:1. Colour is never the only signal — states also have words (`waiting`, `saved`, `skipped`, `current`).
+- **Motion:** one easing curve (`--ease`) and `--d1`…`--d3` (120 / 180 / 240 ms); surface colours, underlines, short enters and the linear send/countdown rules. No hover scale, spring, clip-path or ring dash. Under `prefers-reduced-motion` every animation and transition is `none`.
+- **Contrast:** all 15 audited pairs pass AA normal (≥4.5:1); the lowest is `ink-3 / surface-2` at 4.66:1. Colour is never the only signal — states also have words (`waiting`, `saved`, `skipped`, `current`).
 - **Resilience:** `ScreenBoundary` wraps each screen with an “Start over” fallback; browser APIs are feature-detected and wrapped in `try/catch`; blocked `localStorage` falls back to an in-memory store for the session. No horizontal scroll at 360 / 390 / 430 / 1280 px and CLS ≤ 0.02.
 
 ---
@@ -240,7 +240,7 @@ The TELL screen shows a **Wispr Flow ready** pill and a normal `textarea`. Start
 - e-Zero FIR is presented as a question for the police station, never as an automatic entitlement. No monetary threshold is asserted.
 - The official portal link goes to `cybercrime.gov.in`; the app never asks for portal credentials.
 - Server errors return JSON without logging transcripts or extracted field values.
-- **Gemini is connectivity-only.** The key is server-side (`GEMINI_API_KEY`), never in the client, source, tests, README, workflows, output or commits. The probe sends only the fixed text `Reply with exactly: OK` and returns status, never report content. With no key it returns `{"ok":false,"configured":false,"reason":"no_key"}`.
+- **Gemini is connectivity-only.** The key is server-side (`GEMINI_API_KEY`), never in the client, source, tests, README, workflows, output or commits. The probe sends only the fixed text `Reply with exactly: OK`, accepts only an `OK` reply, and returns status — never model text or report content. With no key it returns `{"ok":false,"configured":false,"reason":"no_key"}`. All `/api/*` responses are `Cache-Control: no-store`.
 
 The app is a helper for **reporting**, not a recovery tool, legal service, or bank interface.
 
@@ -327,50 +327,51 @@ Representative extract response:
 }
 ```
 
-A `now` field may be supplied in the extract request to make relative times deterministic in tests. `/api/gemini-status` returns `configured`, `ok`, and — only on failure — a `reason`/`status`; on success it returns the short probe `text` and model.
+A `now` field may be supplied in the extract request to make relative times deterministic in tests. `/api/gemini-status` returns `configured`, `ok`, `model` when configured, and — only on failure — a stable `reason`/`status`. It never reflects the model's reply; an answer other than `OK` becomes `unexpected_response`.
 
-Requests are limited to 16 KB; `/api/*` is rate-limited to 60 requests per minute per IP; static assets are not rate-limited. Handlers have an 8-second timeout. Helmet CSP allows only self-hosted scripts/styles/fonts, inline styles, data images and blob media. Unknown API routes return JSON 404; errors return JSON without logging transcripts or field values.
+Requests are limited to 16 KB; `/api/*` is rate-limited to 60 requests per minute per IP; static assets are not rate-limited. Handlers have an 8-second timeout and `Cache-Control: no-store`. Helmet CSP allows only self-hosted scripts/styles/fonts, inline styles, data images and blob media, and disallows form submissions. Unknown API routes return JSON 404; errors return JSON without logging transcripts or field values.
 
 ---
 
 ## Design system
 
-**Signal on Night** is a dark, high-contrast system: a near-black field, an amber primary action, a signal-red emergency bar and mint success/status accents.
+**First Hour Desk** is a light, paper-and-ink system built for one urgent job. The background is a single static colour — no gradients, no atmosphere, no grain, no shadow. Structure comes from scale, whitespace and hairline ledger rules; the only colour accent is emergency red reserved for the call bar and critical states.
 
-| Token | Value |
-| --- | --- |
-| `--night`, `--night-2`, `--night-3` | `#0B0E14`, `#141926`, `#1D2433` |
-| `--line` | `#2A3347` |
-| `--text`, `--muted` | `#F5F2EA`, `#A8B0C3` |
-| `--amber`, `--amber-ink` | `#FFB43B`, `#1A1204` |
-| `--signal`, `--mint` | `#FF5A3C`, `#46E0A0` |
-| `--paper`, `--paper-ink` | `#F4EFE4`, `#14171F` |
+| Token | Value | Role |
+| --- | --- | --- |
+| `--paper` | `#FBFAF7` | static page ground |
+| `--surface`, `--surface-2` | `#FFFFFF`, `#F3F1EB` | one surface per region; inset rows |
+| `--ink`, `--ink-2`, `--ink-3` | `#14171A`, `#4E565C`, `#656D73` | hierarchy by weight and tone |
+| `--rule`, `--rule-strong` | `#D7D5CE`, `#A9A79F` | 1 px ledger rules and underlines |
+| `--signal`, `--signal-on`, `--signal-wash` | `#B3261E`, `#FFFCF6`, `#FBEAE8` | 1930 bar and critical nudge |
+| `--radius`, `--radius-inner` | `0.375rem`, `0.1875rem` | the only two radii |
+| `--ease`, `--d1`…`--d3` | `cubic-bezier(.2,.7,.2,1)`, `120 / 180 / 240 ms` | all motion |
 
-Self-hosted fonts: **Teko** 500/600/700 for display and countdown numerals, **Hind** 400/500/600/700 (Latin + Devanagari) for body, **IBM Plex Mono** 400/500 for receipts. Telugu/Tamil Noto subsets load lazily only when their flag/chip is selected. There are no runtime font requests to Google.
+Self-hosted fonts: **Hind** 400/500/600/700 (Latin + Devanagari) for body and UI, **Teko** 500/600/700 for the countdown numerals, **IBM Plex Mono** 400/500 for references, tabular numerals and report text. Telugu/Tamil Noto subsets load lazily only when their flag/chip is selected. There are no runtime font requests to Google and no generic Inter/Space Grotesk look.
 
-Headings are `clamp(2.1rem, 9vw, 2.75rem) / 1.05`, section titles `1.6rem / 1.15`, countdown `clamp(4rem, 22vw, 6rem) / 0.9`, and text is start-aligned (centred only for countdown numerals and empty states). `color-scheme: dark` is set; all sizes are in `rem`.
+Headings are `clamp(2.1rem, 9vw, 2.75rem) / 1.05`, section titles `1.6rem / 1.15`, countdown `clamp(4rem, 22vw, 6rem) / 0.9`; text is start-aligned and `color-scheme: light` is set. No badges, kicker labels above every heading, glowing status dots, cards nested in cards, glassmorphism or decorative SVG widgets remain.
 
 Contrast audit (`node scripts/contrast.mjs`) — 15/15 pass at ≥4.5:1:
 
 | Pair | Ratio |
 | --- | ---: |
-| text / night | 17.27:1 |
-| text / night-2 | 15.68:1 |
-| text / night-3 | 13.88:1 |
-| muted / night | 8.89:1 |
-| muted / night-2 | 8.07:1 |
-| amber / amber-ink (primary button) | 10.46:1 |
-| amber / night | 10.89:1 |
-| signal / night | 6.24:1 |
-| signal / night-2 | 5.66:1 |
-| mint / night | 11.43:1 |
-| paper / paper-ink | 15.62:1 |
-| paper-ink / paper | 15.62:1 |
-| paper-ink / signal | 5.78:1 |
-| night / paper | 16.85:1 |
-| signal / amber-ink | 5.99:1 |
+| ink / paper | 17.24:1 |
+| ink / surface | 17.99:1 |
+| ink / surface-2 | 15.93:1 |
+| ink-2 / paper | 7.16:1 |
+| ink-2 / surface | 7.47:1 |
+| ink-3 / paper | 5.04:1 |
+| ink-3 / surface | 5.27:1 |
+| ink-3 / surface-2 | 4.66:1 |
+| paper / ink (primary button) | 17.24:1 |
+| paper / signal (call bar) | 6.26:1 |
+| signal-on / signal | 6.38:1 |
+| signal / paper | 6.26:1 |
+| signal / surface | 6.54:1 |
+| signal / signal-wash | 5.61:1 |
+| ink / signal-wash | 15.45:1 |
 
-No animation library is used: CSS keyframes, transforms and the SVG ring dash only.
+No animation library is used: CSS keyframes and linear progress rules only. The `kill-ai-slop` scan (`node .agents/skills/kill-ai-slop/scripts/scan.mjs src`) was triaged; the remaining mono-font hits are intentional and annotated with `deslop-ignore` — mono is reserved for references and tabular numerals, not decoration.
 
 ---
 
@@ -378,9 +379,9 @@ No animation library is used: CSS keyframes, transforms and the SVG ring dash on
 
 | Budget | Measured |
 | --- | --- |
-| Initial JS ≤ 150 kB gzip | **90.04 kB gzip** (282.55 kB raw) |
-| Initial CSS ≤ 40 kB gzip | **5.22 kB gzip** main + ≈0.87 kB lazy chunks (22.15 kB raw main) |
-| Layout stability | CLS 0 on mobile, ~0.0025 on desktop |
+| Initial JS ≤ 150 kB gzip | **89.65 kB gzip** (281.11 kB raw) |
+| Initial CSS ≤ 40 kB gzip | **4.65 kB gzip** main + ≈0.87 kB lazy chunks (20.74 kB raw main) |
+| Layout stability | CLS ≤ 0.02 at all widths (≈0.000007 on mobile) |
 | Responsive | No horizontal scroll at 360 / 390 / 430 / 1280 px |
 
 `ResultsPanel`, `FillAlong`, `EvidenceChecklist`, `Journey` and `HelpSheet` are `React.lazy` chunks. Design fonts are statically imported with `font-display: swap` so there is no late layout shift. There is no typing debounce. `/assets/*` is served immutable for one year; `index.html` is `no-cache, no-store, must-revalidate`.
@@ -390,7 +391,7 @@ No animation library is used: CSS keyframes, transforms and the SVG ring dash on
 ## Verification
 
 ```bash
-npm test                         # 116 tests across 13 files
+npm test                         # 128 tests across 14 files
 npm run build                    # production bundle + gzip sizes
 node scripts/contrast.mjs        # 15/15 AA normal pairs
 bash scripts/verify.sh           # Docker build/health/extract/compose smoke test
@@ -402,7 +403,7 @@ bash scripts/verify.sh           # Docker build/health/extract/compose smoke tes
 bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 ```
 
-**GitHub Actions** (both green on `15f8fad`):
+**GitHub Actions** (both green on `6db46bf`):
 
 - `ci.yml` — `npm ci` → `npm test` → `npm run build` → `bash scripts/verify.sh`.
 - `docker-publish.yml` — builds and pushes the image to GHCR on `main` and version tags. The image name is lowercased in a workflow step because GHCR rejects uppercase names.
@@ -415,8 +416,8 @@ bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 
 **Tested**
 - Clean-clone `docker compose up --build` with no `.env`; root, health, extract and compose passed after every phase.
-- 116 vitest cases: engine, dialogue, compose, advice, burst, highlights, fill steps, render-to-string of every screen in en/hi, no-`SpeechRecognition` scan, string parity across en/hi/te/ta, storage preference persistence/clearing, journey acknowledgement warnings and LLM guards.
-- Production build and gzip budgets; 15/15 contrast pairs.
+- 128 vitest cases: engine, dialogue, compose, advice, burst, highlights, fill steps, render-to-string of every screen in en/hi, no-`SpeechRecognition` scan, string parity across en/hi/te/ta, storage preference persistence/clearing, journey acknowledgement warnings, LLM guards, plus 11 real HTTP tests for headers, no-key probe, extract, compose, 404, static shell, probe parsing and rate limiting.
+- Production build and gzip budgets; 15/15 contrast pairs; production `npm start` smoke check of root, health, extract, compose and `no_key` status.
 - The browser matrix described above, plus GitHub Actions CI and GHCR publish runs.
 
 **Not tested**
@@ -435,7 +436,8 @@ bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 | `The command 'docker' could not be found in this WSL 2 distro` on Windows | Use the shim described in [Verification](#verification), or run the smoke test from Git Bash. |
 | Port `3000` already in use | Run `docker compose down`, or change the host port in `docker-compose.yml`. |
 | `/api/gemini-status` says `no_key` | Expected: no key is committed. Export `GEMINI_API_KEY` in the server process for a one-off local probe; Compose does not forward it. |
-| No speaker button visible | Quiet mode is on by default. Tap the muted-speaker control in the header to turn it off. |
+| `/api/gemini-status` says `unexpected_response` | The probe reached the model but the reply was not `OK`. It is reported as a stable reason; no model text is echoed. |
+| No **Read aloud** button visible | Quiet mode is on by default. Tap **Quiet mode** in the header to turn it off. |
 | Dictation does not appear | Start Wispr Flow or the keyboard mic key and dictate into the text box; the app has no microphone of its own. Plain typing works identically. |
 | App renders “Start over” | A `ScreenBoundary` caught a render error; check the console and use **Start over**. |
 | Fonts look different briefly | Fonts use `font-display: swap` and are bundled locally; there is no external font request. |
@@ -447,8 +449,8 @@ bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 ```text
 src/
   App.jsx              four-screen shell, flow, auto-send, sounds, persistence
-  Countdown.jsx        isolated timer, ring, sr-only milestones
-  DictationZone.jsx    text box, highlights, chips, burst ring, help sheet
+  Countdown.jsx        isolated timer, linear rule, sr-only milestones
+  DictationZone.jsx    text box, underlines, chips, send rule, help sheet
   Header.jsx           wordmark, EN/हिं, A+, quiet/speaker toggles
   Rail.jsx             field stamps
   ResultsPanel.jsx     lazy copy/read-aloud/print receipts
@@ -469,24 +471,24 @@ src/
   demo.js              two typed demos
   features.js          flags and enabled languages
   fonts.js             static Teko/Hind/IBM Plex Mono + lazy te/ta
-  styles.css           Signal on Night tokens, layout, motion, print CSS
+  styles.css           First Hour Desk tokens, layout, motion, print CSS
   uiStrings.js         re-export shim for shared UI copy
   shared/
     engine.js          pure extraction + redaction
     dialogue.js        pure reducer
     compose.js         fixed EN/HI output templates
     strings.js         merges all UI strings
-    uiStrings.js       Signal on Night copy (present in Docker runtime)
+    uiStrings.js       First Hour Desk copy (present in Docker runtime)
     schema.js          zod schemas and field order
 server/
-  app.js               Express, helmet, static SPA, API wrappers
-  geminiPing.js        server-only connectivity probe
-  index.js             listener and graceful shutdown
-  llm.js / llmUtils.js legacy optional guarded adapter
+  app.js               Express, helmet/CSP, no-store API, rate limit, static SPA
+  geminiPing.js        server-only strict connectivity probe, no model echo
+  index.js             listener and graceful shutdown with idle-close
+  llm.js / llmUtils.js legacy optional guarded adapter, exact-run grounding
 scripts/
   verify.sh            Docker smoke test
   contrast.mjs         WCAG contrast audit
   gemini-check.mjs     local probe (prints status only)
-tests/                 vitest cases
+tests/                 vitest cases, including HTTP-level server.test.js
 .github/workflows/     ci.yml and docker-publish.yml
 ```

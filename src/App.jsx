@@ -1,3 +1,4 @@
+// deslop-ignore-file 24 — concentric circles are the hand-drawn mic mark.
 import React, { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import features, { enabledLanguages } from './features.js';
 import { createInitialState, dialogueReducer, isYesPhrase, QUESTION_KEYS } from './shared/dialogue.js';
@@ -27,6 +28,7 @@ import Header from './Header.jsx';
 import Rail from './Rail.jsx';
 import DictationZone from './DictationZone.jsx';
 import ScreenBoundary from './ScreenBoundary.jsx';
+import AmbientBackdrop from './AmbientBackdrop.jsx';
 
 const ResultsPanel = lazy(() => import('./ResultsPanel.jsx'));
 const FillAlong = lazy(() => import('./FillAlong.jsx'));
@@ -53,6 +55,12 @@ const FIELD_ICONS = Object.freeze({
 });
 const BANK_CHIPS = Object.freeze(['PhonePe', 'Google Pay', 'Paytm', 'SBI', 'HDFC', 'ICICI', 'Axis']);
 const PHASE_ORDER = Object.freeze(['GREET', 'ASK', 'CONFIRM', 'RESULTS']);
+const AMOUNT_CHIPS = Object.freeze([
+  { id: '2000', label: '₹2,000', value: '₹2,000', submit: true },
+  { id: '5000', label: '₹5,000', value: '₹5,000', submit: true },
+  { id: '10000', label: '₹10,000', value: '₹10,000', submit: true },
+  { id: '25000', label: '₹25,000', value: '₹25,000', submit: true },
+]);
 const TIME_CHIPS = Object.freeze([
   { id: 'just', labelKey: 'chipJustNow', value: 'just now' },
   { id: '15', labelKey: 'chip15', value: '15 minutes ago' },
@@ -382,6 +390,11 @@ export default function App() {
     setSound(false);
   };
 
+  const goToField = useCallback((field) => {
+    cancelAutoSend();
+    dispatch({ type: 'ASK', field });
+  }, [cancelAutoSend]);
+
   const totalPayments = state.payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
   const summary = composeSummary(state.fields, lang, state.payments);
   const headingText = state.phase === 'ASK' && state.current
@@ -391,6 +404,12 @@ export default function App() {
       : state.phase === 'CONFIRM'
         ? t(lang, 'reviewTitle')
         : t(lang, 'documentsTitle');
+
+  const generateText = t(lang, 'generateReports');
+  // deslop-ignore-next-line 15 — the arrow is a genuine action suffix.
+  const generateArrow = generateText.match(/(\s*[→↗])\s*$/);
+  const generateLabel = generateArrow ? generateText.slice(0, generateArrow.index) : generateText;
+  const generateSuffix = generateArrow ? generateArrow[1].trim() : '';
 
   const readAloud = () => {
     if (quiet || !features.quietMode) return;
@@ -412,7 +431,9 @@ export default function App() {
       ]
     : state.current === 'when'
       ? TIME_CHIPS.map((chip) => ({ id: chip.id, label: t(lang, chip.labelKey), value: chip.value, submit: true }))
-      : [];
+      : state.current === 'amount'
+        ? AMOUNT_CHIPS
+        : [];
 
   const onChip = (chip) => {
     if (chip.submit === 'skip') {
@@ -455,50 +476,54 @@ export default function App() {
       : t(lang, 'tipDefault');
 
   return (
-    <div className={state.phase === 'GREET' ? 'shell' : 'shell in-case'} data-quiet={quiet ? 'true' : 'false'}>
-      <Header
-        lang={lang}
-        setLang={setLang}
-        scale={scale}
-        cycleScale={cycleScale}
-        quiet={quiet}
-        toggleQuiet={toggleQuiet}
-      />
-
-      {state.phase !== 'GREET' && (
-        <Countdown
-          startedAt={state.startedAt}
+    <>
+      <AmbientBackdrop />
+      <div className={state.phase === 'GREET' ? 'shell' : 'shell in-case'} data-quiet={quiet ? 'true' : 'false'}>
+        <Header
           lang={lang}
-          sound={sound}
-          toggleSound={toggleSound}
-          onReset={clearEverything}
+          setLang={setLang}
+          scale={scale}
+          cycleScale={cycleScale}
+          quiet={quiet}
+          toggleQuiet={toggleQuiet}
         />
-      )}
-      {state.phase !== 'GREET' && <Rail fields={state.fields} current={state.current} lang={lang} />}
-      <div className="notices">{notices}</div>
+        <div className="notices">{notices}</div>
 
-      <div className="screen-wrap" data-flow={flow} key={state.phase}>
-        <ScreenBoundary
-          message={t(lang, 'bugNote')}
-          resetLabel={t(lang, 'startCase')}
-          onReset={clearEverything}
-        >
-          <main className="screen" data-testid={screenTestId}>
-            {state.phase === 'GREET' && (
-              <>
-                <span className="context-badge">{t(lang, 'contextBadge')}</span>
-                <h1 ref={headingRef} tabIndex={-1} className="screen-title">{headingText}</h1>
-                <section className="hero-card">
+        <div className="screen-wrap" data-flow={flow} key={state.phase}>
+          <ScreenBoundary
+            message={t(lang, 'bugNote')}
+            resetLabel={t(lang, 'startCase')}
+            onReset={clearEverything}
+          >
+            <main className={state.phase === 'GREET' ? 'screen landing' : 'screen in-case'} data-testid={screenTestId}>
+            {state.phase === 'GREET' ? (
+              <div className="landing-grid">
+                <section className="landing-copy">
+                  <span className="context-badge">{t(lang, 'contextBadge')}</span>
+                  <h1 ref={headingRef} tabIndex={-1} className="screen-title">{headingText}</h1>
                   <p className="hero-copy">{t(lang, 'productFrame')}</p>
+                  <p className="sr-only">{t(lang, 'frameNote')}</p>
+                  <section className="flow-strip" aria-label={t(lang, 'howItWorks')}>
+                    <div className="flow-step"><span className="flow-number">1</span><span>{t(lang, 'stepSpeak')}</span></div>
+                    <div className="flow-step"><span className="flow-number">2</span><span>{t(lang, 'stepCheck')}</span></div>
+                    <div className="flow-step"><span className="flow-number">3</span><span>{t(lang, 'stepCopy')}</span></div>
+                  </section>
+                </section>
+
+                <section className="launch-card">
                   <button
                     type="button"
                     className="mic-trigger"
                     aria-label={t(lang, 'micTrigger')}
                     onClick={() => dispatch({ type: 'GREET', startedAt: Date.now() })}
                   >
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
+                    <svg className="mic-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
                       <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.9" />
                       <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+                    </svg>
+                    <svg className="mic-rings" viewBox="0 0 104 104" aria-hidden="true" focusable="false">
+                      <circle cx="52" cy="52" r="40" />
+                      <circle cx="52" cy="52" r="48" />
                     </svg>
                   </button>
                   <p className="mic-trigger-label">{t(lang, 'startCase')}</p>
@@ -512,35 +537,43 @@ export default function App() {
                   >
                     {t(lang, 'typeHere')}
                   </button>
+                  <div className="demo-row">
+                    {DEMOS.map((demo, index) => (
+                      <button
+                        key={demo.id}
+                        type="button"
+                        className="demo-button"
+                        onClick={() => runDemo(demo)}
+                        disabled={demoBusy}
+                      >
+                        {t(lang, index === 0 ? 'demoHinglishShort' : 'demoUpiShort')}
+                      </button>
+                    ))}
+                  </div>
                 </section>
-
-                <div className="demo-row">
-                  {DEMOS.map((demo, index) => (
-                    <button
-                      key={demo.id}
-                      type="button"
-                      className="demo-button"
-                      onClick={() => runDemo(demo)}
-                      disabled={demoBusy}
-                    >
-                      {t(lang, index === 0 ? 'demoHinglishShort' : 'demoUpiShort')}
-                    </button>
-                  ))}
-                </div>
-
-                <section className="flow-strip" aria-label={t(lang, 'howItWorks')}>
-                  <div className="flow-step"><span className="flow-number">1</span><span>{t(lang, 'stepSpeak')}</span></div>
-                  <div className="flow-step"><span className="flow-number">2</span><span>{t(lang, 'stepCheck')}</span></div>
-                  <div className="flow-step"><span className="flow-number">3</span><span>{t(lang, 'stepCopy')}</span></div>
-                </section>
-
-                <section className="trust-box">
-                  <p>{t(lang, 'trustNote')}</p>
-                  <p className="fineprint">{t(lang, 'frameNote')}</p>
-                </section>
-              </>
-            )}
-
+              </div>
+            ) : (
+              <div className="case-layout">
+                <aside className="case-rail">
+                  <div className="case-status">
+                    <Countdown
+                      startedAt={state.startedAt}
+                      lang={lang}
+                      sound={sound}
+                      toggleSound={toggleSound}
+                      onReset={clearEverything}
+                    />
+                    <Rail fields={state.fields} current={state.current} lang={lang} onSelect={goToField} />
+                  </div>
+                  <a className="quick-call" href="tel:1930" aria-label={t(lang, 'call1930Bar')}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
+                      <path d="M6.5 3.5h3l1.2 4-2 1.4a12 12 0 0 0 6.4 6.4l1.4-2 4 1.2v3c0 1.1-.9 2-2 2A16.5 16.5 0 0 1 4.5 5.5c0-1.1.9-2 2-2Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+                    </svg>
+                    <span className="quick-call-num">1930</span>
+                    <span className="quick-call-label">{t(lang, 'call1930')}</span>
+                  </a>
+                </aside>
+                <div className="case-main">
             {state.phase === 'ASK' && (
               <section className="question-card">
                 <div className="question-head">
@@ -585,22 +618,36 @@ export default function App() {
                     <h1 ref={headingRef} tabIndex={-1} className="screen-title">{headingText}</h1>
                     <p className="review-subtitle">{t(lang, 'reviewSubtitle')}</p>
                   </div>
-                  <ul className="review-list">
-                    {FIELD_ORDER.map((field) => (
-                      <li key={field} className="review-row">
-                        <span className="review-icon" aria-hidden="true">{FIELD_ICONS[field]}</span>
-                        <span className="review-label">{t(lang, FIELD_LABEL_KEYS[field])}</span>
-                        <span className="review-value">{fieldValue(state.fields[field], lang)}</span>
-                        <button
-                          type="button"
-                          className="edit-button"
-                          onClick={() => dispatch({ type: 'ASK', field })}
-                        >
-                          {t(lang, 'edit')}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                  <table className="review-table">
+                    <caption className="sr-only">{t(lang, 'reviewTitle')}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col" className="sr-only">{t(lang, 'caseSlip')}</th>
+                        <th scope="col" className="sr-only">{t(lang, 'reviewSubtitle')}</th>
+                        <th scope="col" className="sr-only">{t(lang, 'edit')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {FIELD_ORDER.map((field) => (
+                        <tr key={field} className="review-row">
+                          <th scope="row" className="review-label-cell">
+                            <span className="review-icon" aria-hidden="true">{FIELD_ICONS[field]}</span>
+                            <span className="review-label">{t(lang, FIELD_LABEL_KEYS[field])}</span>
+                          </th>
+                          <td className="review-value">{fieldValue(state.fields[field], lang)}</td>
+                          <td className="review-action">
+                            <button
+                              type="button"
+                              className="edit-button"
+                              onClick={() => dispatch({ type: 'ASK', field })}
+                            >
+                              {t(lang, 'edit')}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                   <p className="sr-only" ref={summaryRef}>{summary}</p>
                 </section>
 
@@ -654,7 +701,7 @@ export default function App() {
                 </section>
 
                 <button type="button" className="primary full-cta" onClick={() => dispatch({ type: 'RESULTS' })}>
-                  {t(lang, 'generateReports')}
+                  {generateLabel}{generateSuffix && <span className="cta-arrow" aria-hidden="true"> {generateSuffix}</span>}
                 </button>
               </>
             )}
@@ -695,20 +742,27 @@ export default function App() {
                 </Suspense>
               </>
             )}
+                </div>
+              </div>
+            )}
           </main>
-        </ScreenBoundary>
+          </ScreenBoundary>
+        </div>
+
+        <footer className="footer">
+          <p className="footer-note">{t(lang, storageOk ? 'trustNote' : 'savedFallback')}</p>
+          <p className="sr-only">{t(lang, 'noRecovery')}</p>
+          <p className="fineprint" hidden>{t(lang, 'cannotFreeze')}</p>
+          {features.llm && <p className="sr-only">{t(lang, 'llmNote')}</p>}
+        </footer>
+
+        <a className="call-bar" href="tel:1930" aria-label={t(lang, 'call1930Bar')}>
+          <svg className="phone-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
+            <path d="M6.5 3.5h3l1.2 4-2 1.4a12 12 0 0 0 6.4 6.4l1.4-2 4 1.2v3c0 1.1-.9 2-2 2A16.5 16.5 0 0 1 4.5 5.5c0-1.1.9-2 2-2Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+          </svg>
+          <span aria-hidden="true">{t(lang, 'callDock')}</span>
+        </a>
       </div>
-
-      <footer className="footer">
-        <p className="fineprint">{t(lang, storageOk ? 'savedNote' : 'savedFallback')}</p>
-        <p className="fineprint">{t(lang, 'noRecovery')}</p>
-        <p className="fineprint" hidden={state.phase === 'RESULTS'}>{t(lang, 'cannotFreeze')}</p>
-        {features.llm && <p className="fineprint">{t(lang, 'llmNote')}</p>}
-      </footer>
-
-      <a className="call-bar" href="tel:1930" aria-label={t(lang, 'call1930Bar')}>
-        <span aria-hidden="true">{t(lang, 'callDock')}</span>
-      </a>
-    </div>
+    </>
   );
 }

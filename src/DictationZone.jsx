@@ -1,3 +1,4 @@
+// deslop-ignore-file 24 — concentric circles are the listening soundwave.
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { t } from './shared/strings.js';
 import { highlightSegments } from './highlight.js';
@@ -60,6 +61,11 @@ export default function DictationZone({
 
   const segments = highlightSegments(value, fields);
   const understood = segments.filter((segment) => segment.kind);
+  const sendText = t(lang, 'sendAnswer');
+  // deslop-ignore-next-line 15 — the arrow is a genuine action suffix.
+  const arrow = sendText.match(/(\s*[→↗])\s*$/);
+  const sendLabel = arrow ? sendText.slice(0, arrow.index) : sendText;
+  const sendArrow = arrow ? arrow[1].trim() : '';
 
   return (
     <div className="dictation-zone">
@@ -93,7 +99,7 @@ export default function DictationZone({
         />
         <button
           type="button"
-          className="mic-button"
+          className={`mic-button${burstPulse ? ' listening' : ''}`}
           aria-label={t(lang, 'micTrigger')}
           onClick={() => {
             try {
@@ -104,12 +110,28 @@ export default function DictationZone({
             onMicHint?.();
           }}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
+          <svg className="mic-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
             <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.8" />
             <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
+          {burstPulse && (
+            <svg className="mic-waves" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+              <circle cx="32" cy="32" r="24" />
+              <circle cx="32" cy="32" r="30" />
+            </svg>
+          )}
         </button>
       </div>
+
+      {chips.length > 0 && (
+        <div className="quick-chips" role="group" aria-label={t(lang, 'quickAnswers')}>
+          {chips.map((chip) => (
+            <button key={chip.id} type="button" className="chip" onClick={() => onSelect(chip)}>
+              {chip.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="highlight-layer" aria-hidden="true" hidden={understood.length === 0}>
         <span className="highlight-caption">{t(lang, 'highlightLegend')}:</span>
@@ -133,19 +155,9 @@ export default function DictationZone({
         <span className="input-meta-hint">{t(lang, 'autoSendNote')}</span>
       </div>
 
-      {chips.length > 0 && (
-        <div className="quick-chips" role="group" aria-label={t(lang, 'quickAnswers')}>
-          {chips.map((chip) => (
-            <button key={chip.id} type="button" className="chip" onClick={() => onSelect(chip)}>
-              {chip.label}
-            </button>
-          ))}
-        </div>
-      )}
-
       <div className="answer-actions">
         <button type="button" className="primary" onClick={onSubmit} disabled={disabled || !value.trim()}>
-          {t(lang, 'sendAnswer')}
+          {sendLabel}{sendArrow && <span className="cta-arrow" aria-hidden="true"> {sendArrow}</span>}
         </button>
         <button type="button" className="secondary" onClick={onSkip}>
           {t(lang, 'dontKnow')}

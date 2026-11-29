@@ -17,19 +17,27 @@ function statusOf(field, value, current) {
   return 'pending';
 }
 
-export default function Rail({ fields = {}, current = null, lang = 'en' }) {
+export default function Rail({ fields = {}, current = null, lang = 'en', onSelect }) {
   return (
     <nav className="rail" aria-label={t(lang, 'caseSlip')}>
       <ol className="rail-list">
         {FIELD_ORDER.map((field, index) => {
           const status = statusOf(field, fields[field], current);
           return (
-            <li key={field} className={`rail-notch ${status}`} data-status={status}>
-              <span className="rail-mark" aria-hidden="true">
-                {status === 'filled' ? '✓' : index + 1}
-              </span>
-              <span className="rail-label">{t(lang, LABELS[field])}</span>
-              <span className="rail-state sr-only">{t(lang, `${status}State`)}</span>
+            <li key={field} className="rail-item">
+              <button
+                type="button"
+                className={`rail-notch ${status}`}
+                data-status={status}
+                aria-current={status === 'current' ? 'step' : undefined}
+                onClick={() => onSelect?.(field)}
+              >
+                <span className="rail-mark" aria-hidden="true">
+                  {status === 'filled' ? '✓' : index + 1}
+                </span>
+                <span className="rail-label">{t(lang, LABELS[field])}</span>
+                <span className="rail-state sr-only">{t(lang, `${status}State`)}</span>
+              </button>
             </li>
           );
         })}

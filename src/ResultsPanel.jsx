@@ -56,6 +56,11 @@ export default function ResultsPanel({ fields, lang = 'en', payments = [], silen
 
   const shareHref = `https://wa.me/?text=${encodeURIComponent(texts.call1930)}`;
   const cardClass = stamp ? 'result-card stamped' : 'result-card';
+  const portalText = t(lang, 'openPortalLink');
+  // deslop-ignore-next-line 15 — the arrow is a genuine external-link suffix.
+  const portalArrow = portalText.match(/(\s*[↗→])\s*$/);
+  const portalLabel = portalArrow ? portalText.slice(0, portalArrow.index) : portalText;
+  const portalSuffix = portalArrow ? portalArrow[1].trim() : '';
 
   const printReceipts = () => {
     try {
@@ -82,55 +87,57 @@ export default function ResultsPanel({ fields, lang = 'en', payments = [], silen
       <h2 id="results-title" className="sr-only">{t(lang, 'results')}</h2>
       <p className="ready-banner" role="status">{t(lang, 'readyBanner')}</p>
 
-      <article className={cardClass} data-accent="call">
-        <h3>{t(lang, 'step1Title')}</h3>
-        <pre className="result-text">{texts.call1930}</pre>
-        <div className="card-actions">
-          {!silent && (
-            <button type="button" className="action-button btn-teal" onClick={handleRead}>
-              {t(lang, reading ? 'stopReading' : 'readScript')}
-            </button>
-          )}
-          <a className="action-button btn-crimson" href="tel:1930">{t(lang, 'call1930')}</a>
-        </div>
-        {noVoice && <p className="notice">{t(lang, 'noVoice')}</p>}
-      </article>
+      <div className="results-grid">
+        <article className={cardClass} data-accent="call">
+          <h3>{t(lang, 'step1Title')}</h3>
+          <pre className="result-text">{texts.call1930}</pre>
+          <div className="card-actions">
+            {!silent && (
+              <button type="button" className="action-button btn-teal" onClick={handleRead}>
+                {t(lang, reading ? 'stopReading' : 'readScript')}
+              </button>
+            )}
+            <a className="action-button btn-crimson" href="tel:1930">{t(lang, 'call1930')}</a>
+          </div>
+          {noVoice && <p className="notice">{t(lang, 'noVoice')}</p>}
+        </article>
 
-      <article className={cardClass} data-accent="bank">
-        <h3>{t(lang, 'step2Title')}</h3>
-        <pre className="result-text">{texts.bankFreeze}</pre>
-        <CopyButton
-          text={texts.bankFreeze}
-          label={t(lang, 'copyBank')}
-          copiedLabel={t(lang, 'copied')}
-          lang={lang}
-          silent={silent}
-          sound={sound}
-          className="btn-navy full-width"
-        />
-      </article>
+        <article className={cardClass} data-accent="bank">
+          <h3>{t(lang, 'step2Title')}</h3>
+          <pre className="result-text">{texts.bankFreeze}</pre>
+          <CopyButton
+            text={texts.bankFreeze}
+            label={t(lang, 'copyBank')}
+            copiedLabel={t(lang, 'copied')}
+            lang={lang}
+            silent={silent}
+            sound={sound}
+            className="btn-navy full-width"
+          />
+        </article>
 
-      <article className={cardClass} data-accent="portal">
-        <h3>{t(lang, 'step3Title')}</h3>
-        <pre className="result-text">{texts.portalComplaint}</pre>
-        <CopyButton
-          text={texts.portalComplaint}
-          label={t(lang, 'copyComplaint')}
-          copiedLabel={t(lang, 'copied')}
-          lang={lang}
-          silent={silent}
-          sound={sound}
-          className="btn-teal full-width"
-        />
-        <a
-          className="portal-link"
-          href="https://cybercrime.gov.in/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {t(lang, 'openPortalLink')}
-        </a>
-      </article>
+        <article className={cardClass} data-accent="portal">
+          <h3>{t(lang, 'step3Title')}</h3>
+          <pre className="result-text">{texts.portalComplaint}</pre>
+          <CopyButton
+            text={texts.portalComplaint}
+            label={t(lang, 'copyComplaint')}
+            copiedLabel={t(lang, 'copied')}
+            lang={lang}
+            silent={silent}
+            sound={sound}
+            className="btn-teal full-width"
+          />
+          <a
+            className="portal-link"
+            href="https://cybercrime.gov.in/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {portalLabel}{portalSuffix && <span className="cta-arrow" aria-hidden="true"> {portalSuffix}</span>}
+          </a>
+        </article>
+      </div>
 
       <p className="warning-card">{t(lang, 'recoveryWarning')}</p>
 

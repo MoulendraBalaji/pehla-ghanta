@@ -54,7 +54,23 @@ body {
   line-height: 1.55;
 }
 
-#root { max-width: 30rem; margin: 0 auto; }
+/* Ambient signal glow + fine grain. Only opacity and transform animate. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.26;
+  background:
+    radial-gradient(circle at 80% 0%, rgba(255, 90, 60, 0.16), transparent 45%),
+    radial-gradient(circle at 10% 100%, rgba(70, 224, 160, 0.1), transparent 40%),
+    repeating-linear-gradient(0deg, rgba(245, 242, 234, 0.018) 0 1px, transparent 1px 3px);
+  animation: ambient 8s ease-in-out infinite alternate;
+}
+@keyframes ambient { from { transform: translateY(0); opacity: 0.2; } to { transform: translateY(-1%); opacity: 0.32; } }
+
+#root { position: relative; z-index: 1; max-width: 30rem; margin: 0 auto; }
 
 @media (min-width: 600px) {
   #root {
@@ -387,11 +403,61 @@ textarea::placeholder, input::placeholder { color: var(--muted); }
 .reality h2 { color: var(--signal); }
 
 .timeline-section { display: grid; gap: var(--s4); }
-.journey { display: grid; gap: var(--s3); }
+
+.fill-along, .evidence { display: grid; gap: var(--s4); }
+.fill-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s2); }
+.fill-list, .evidence-list { display: grid; gap: var(--s2); list-style: none; padding: 0; }
+.fill-row, .evidence-list button {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 3.5rem;
+  padding: var(--s3) var(--s4);
+  border-color: var(--line);
+  background: var(--night-3);
+  text-align: start;
+}
+.fill-step.done .fill-row { border-color: var(--mint); }
+.fill-index, .journey-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+.fill-step.done .fill-index, .fill-step.done .fill-check { color: var(--mint); border-color: var(--mint); }
+.fill-copy { display: grid; gap: var(--s1); flex: 1 1 auto; min-width: 0; }
+.fill-label { color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+.fill-value, .evidence-list button span:last-child { font-family: var(--font-mono); font-size: 0.875rem; overflow-wrap: anywhere; }
+.fill-check, .evidence-mark { flex: none; color: var(--muted); font-family: var(--font-mono); }
+.fill-note { padding: var(--s3); border: 1px dashed var(--line); border-radius: var(--s4); color: var(--muted); font-size: 0.8125rem; }
+.evidence-mark { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--line); border-radius: 0.25rem; }
+.evidence-rule { padding: var(--s3); border-left: 3px solid var(--amber); background: var(--night); font-size: 0.875rem; }
+
+.journey { display: grid; gap: var(--s4); }
+.journey-list { display: grid; gap: var(--s4); list-style: none; padding: 0; }
+.journey-step { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: var(--s4); position: relative; }
+.journey-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 1rem;
+  top: 2.5rem;
+  bottom: calc(-1 * var(--s4));
+  width: 1px;
+  background: var(--line);
+}
+.journey-body { display: grid; gap: var(--s2); align-content: start; min-width: 0; }
+.journey-num { border-color: var(--amber); color: var(--amber); }
 .journey-pre {
   margin: var(--s2) 0;
   padding: var(--s3) var(--s4);
   border: 1px solid var(--line);
+  border-left: 3px solid var(--signal);
   border-radius: 0.25rem;
   background: var(--night);
   white-space: pre-wrap;
@@ -534,7 +600,9 @@ textarea::placeholder, input::placeholder { color: var(--muted); }
 }
 @media print {
   body { padding: 0; background: #fff; color: #000; }
-  .topbar, .rail, .countdown, .call-bar, .footer, button, .screen > .stack > .reality, .sheet-backdrop, .toast, .send-progress { display: none !important; }
+  body::before { display: none; }
+  .topbar, .rail, .countdown, .call-bar, .footer, button, .screen > .stack > .reality, .sheet-backdrop, .toast, .send-progress,
+  .fill-along, .evidence, .timeline-section, .notice, .warning, .hint, .share-note { display: none !important; }
   #root { max-width: none; border: 0; }
   .result-card { box-shadow: none; border: 1px solid #000; break-inside: avoid; animation: none; clip-path: none; }
 }

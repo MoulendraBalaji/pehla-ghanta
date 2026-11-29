@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { composeAll } from './shared/compose.js';
 import { t } from './shared/strings.js';
 import { copyText, speakText } from './speech.js';
+import { gentleBuzz, playConfirmationSound } from './feedback.js';
 
-function Card({ title, text, lang, silent, stamp }) {
+function Card({ title, text, lang, silent, sound = false, stamp }) {
   const [copied, setCopied] = useState('');
   const [toast, setToast] = useState('');
   const [reading, setReading] = useState(false);
@@ -29,6 +30,8 @@ function Card({ title, text, lang, silent, stamp }) {
     }
     setCopied(ok ? 'copied' : 'copyFailed');
     setToast(t(lang, ok ? 'copiedToast' : 'copyFailed'));
+    if (ok && !silent) gentleBuzz();
+    playConfirmationSound(sound && ok, silent);
     try {
       window.clearTimeout(toastTimer.current);
       toastTimer.current = window.setTimeout(() => {
@@ -84,12 +87,22 @@ function Card({ title, text, lang, silent, stamp }) {
   );
 }
 
-export default function ResultsPanel({ fields, lang = 'en', payments = [], silent = false, stamp = false, share = false }) {
+export default function ResultsPanel({ fields, lang = 'en', payments = [], silent = false, sound = false, stamp = false, share = false }) {
   const texts = composeAll(fields, lang, payments);
   const shareHref = `https://wa.me/?text=${encodeURIComponent(texts.call1930)}`;
+  const printReceipts = () => {
+    try {
+      window.print?.();
+    } catch {
+      // Printing is optional; receipts stay on the page.
+    }
+  };
   return (
     <section className="results" aria-labelledby="results-title">
       <h2 id="results-title">{t(lang, 'results')}</h2>
+      <button type="button" className="secondary print-button" onClick={printReceipts}>
+        {t(lang, 'printReceipt')}
+      </button>
       {silent && <p className="notice">{t(lang, 'whisperNote')}</p>}
       {share && (
         <>
@@ -99,9 +112,9 @@ export default function ResultsPanel({ fields, lang = 'en', payments = [], silen
           <p className="share-note">{t(lang, 'shareOnlyScript')}</p>
         </>
       )}
-      <Card title={t(lang, 'callTitle')} text={texts.call1930} lang={lang} silent={silent} stamp={stamp} />
-      <Card title={t(lang, 'bankTitle')} text={texts.bankFreeze} lang={lang} silent={silent} stamp={stamp} />
-      <Card title={t(lang, 'portalTitle')} text={texts.portalComplaint} lang={lang} silent={silent} stamp={stamp} />
+      <Card title={t(lang, 'callTitle')} text={texts.call1930} lang={lang} silent={silent} sound={sound} stamp={stamp} />
+      <Card title={t(lang, 'bankTitle')} text={texts.bankFreeze} lang={lang} silent={silent} sound={sound} stamp={stamp} />
+      <Card title={t(lang, 'portalTitle')} text={texts.portalComplaint} lang={lang} silent={silent} sound={sound} stamp={stamp} />
     </section>
   );
 }

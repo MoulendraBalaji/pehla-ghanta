@@ -17,26 +17,41 @@ export default function Countdown({ startedAt, lang = 'en' }) {
   const interval = useRef(null);
 
   useEffect(() => {
+    const stop = () => {
+      try {
+        if (interval.current) window.clearInterval(interval.current);
+      } catch {
+        // Nothing to stop.
+      }
+      interval.current = null;
+    };
     const tick = () => setNow(Date.now());
     const start = () => {
-      if (interval.current) window.clearInterval(interval.current);
-      interval.current = window.setInterval(tick, 1000);
+      stop();
+      try {
+        interval.current = window.setInterval(tick, 1000);
+      } catch {
+        // A missing timer API leaves the last computed time on screen.
+      }
       tick();
     };
     const onVisibility = () => {
-      if (document.hidden) {
-        if (interval.current) window.clearInterval(interval.current);
-        interval.current = null;
-      } else {
-        start();
-      }
+      if (document.hidden) stop();
+      else start();
     };
     start();
-    document.addEventListener('visibilitychange', onVisibility);
+    try {
+      document.addEventListener('visibilitychange', onVisibility);
+    } catch {
+      // The timer still runs without visibility events.
+    }
     return () => {
-      if (interval.current) window.clearInterval(interval.current);
-      interval.current = null;
-      document.removeEventListener('visibilitychange', onVisibility);
+      stop();
+      try {
+        document.removeEventListener('visibilitychange', onVisibility);
+      } catch {
+        // Nothing to remove.
+      }
     };
   }, [startedAt]);
 
@@ -44,11 +59,15 @@ export default function Countdown({ startedAt, lang = 'en' }) {
   const level = levelFor(remaining);
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.level = level;
-    return () => {
-      if (root.dataset.level === level) delete root.dataset.level;
-    };
+    try {
+      const root = document.documentElement;
+      root.dataset.level = level;
+      return () => {
+        if (root.dataset.level === level) delete root.dataset.level;
+      };
+    } catch {
+      return undefined;
+    }
   }, [level]);
 
   useEffect(() => {
@@ -61,8 +80,12 @@ export default function Countdown({ startedAt, lang = 'en' }) {
     if (!milestone || lastMinute.current === minutes) return;
     lastMinute.current = minutes;
     // The live region lives in this component; no parent re-render is needed.
-    const region = document.getElementById('countdown-sr');
-    if (region) region.textContent = t(lang, 'countdownSr').replace('{minutes}', String(minutes));
+    try {
+      const region = document.getElementById('countdown-sr');
+      if (region) region.textContent = t(lang, 'countdownSr').replace('{minutes}', String(minutes));
+    } catch {
+      // Screen-reader nudges are an enhancement.
+    }
   }, [remaining.expired, remaining.minutes, startedAt, lang]);
 
   const fraction = Math.max(0, Math.min(1, remaining.totalMs / GOLDEN_HOUR_MS));

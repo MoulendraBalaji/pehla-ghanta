@@ -6,8 +6,18 @@ import { composeAll, composeSummary } from './shared/compose.js';
 import { FIELD_ORDER } from './shared/schema.js';
 import { t } from './shared/strings.js';
 import { loadCase, saveCase, clearCase } from './storage.js';
-import { clearPrefs, loadQuiet, loadScale, saveQuiet, saveScale, SCALES } from './storagePrefs.js';
+import {
+  clearPrefs,
+  loadQuiet,
+  loadScale,
+  loadSound,
+  saveQuiet,
+  saveScale,
+  saveSound,
+  SCALES,
+} from './storagePrefs.js';
 import { speakText } from './speech.js';
+import { gentleBuzz, playConfirmationSound } from './feedback.js';
 import { getAdvice } from './advice.js';
 import { isDictationBurst } from './burst.js';
 import { loadLanguageFont } from './fonts.js';
@@ -19,6 +29,8 @@ import DictationZone from './DictationZone.jsx';
 import ScreenBoundary from './ScreenBoundary.jsx';
 
 const ResultsPanel = lazy(() => import('./ResultsPanel.jsx'));
+const FillAlong = lazy(() => import('./FillAlong.jsx'));
+const EvidenceChecklist = lazy(() => import('./EvidenceChecklist.jsx'));
 const Journey = lazy(() => import('./Journey.jsx'));
 
 const WARNING_KEYS = Object.freeze({
@@ -71,6 +83,7 @@ export default function App() {
     if (typeof saved?.quiet === 'boolean') return saved.quiet;
     return Boolean(loadQuiet());
   });
+  const [sound, setSound] = useState(loadSound);
   const [reading, setReading] = useState(false);
   const [autoSend, setAutoSend] = useState(true);
   const [autoPending, setAutoPending] = useState(false);
@@ -93,11 +106,19 @@ export default function App() {
   }, [state, lang, quiet, ack]);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
+    try {
+      document.documentElement.lang = lang;
+    } catch {
+      // The app still works if the document element is unavailable.
+    }
   }, [lang]);
 
   useEffect(() => {
-    document.documentElement.dataset.scale = String(scale);
+    try {
+      document.documentElement.dataset.scale = String(scale);
+    } catch {
+      // Text size falls back to the root default.
+    }
   }, [scale]);
 
   useEffect(() => {
@@ -111,12 +132,27 @@ export default function App() {
   }, [state.phase, state.current]);
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => headingRef.current?.focus());
-    return () => window.cancelAnimationFrame(frame);
+    let frame = null;
+    try {
+      frame = window.requestAnimationFrame(() => headingRef.current?.focus());
+    } catch {
+      headingRef.current?.focus();
+    }
+    return () => {
+      try {
+        if (frame !== null) window.cancelAnimationFrame(frame);
+      } catch {
+        // Nothing to cancel.
+      }
+    };
   }, [state.phase]);
 
   useEffect(() => () => {
-    window.clearInterval(demoTimer.current);
+    try {
+      window.clearInterval(demoTimer.current);
+    } catch {
+      // Nothing to cancel.
+    }
     cancelAutoSend();
     stopRead.current();
   }, []);
@@ -140,6 +176,13 @@ export default function App() {
     }
     setNotice(t(lang, next ? 'quietOn' : 'quietOff'));
   }, [quiet, lang]);
+
+  const toggleSound = useCallback(() => {
+    const next = !sound;
+    setSound(next);
+    saveSound(next);
+    setNotice(t(lang, next && !quiet ? 'soundOn' : 'soundOff'));
+  }, [sound, quiet, lang]);
 
   const cancelAutoSend = useCallback(() => {
     try {
@@ -203,6 +246,10 @@ export default function App() {
     cancelAutoSend();
     previousInput.current = '';
     setDemoText('');
+    if (!quiet) {
+      gentleBuzz();
+      playConfirmationSound(sound, quiet);
+    }
     stopRead.current();
     setReading(false);
     if (state.phase === 'CONFIRM' && isYesPhrase(text)) {
@@ -237,7 +284,7 @@ export default function App() {
       field: options.field || (phaseRef.current === 'ASK' ? currentRef.current : undefined),
     });
     setInput('');
-  }, [state.phase, cancelAutoSend]);
+  }, [state.phase, cancelAutoSend, quiet, sound]);
 
   useEffect(() => {
     submitRef.current = handleSubmit;
@@ -247,7 +294,11 @@ export default function App() {
     if (demoBusy) return;
     cancelAutoSend();
     previousInput.current = '';
-    window.clearInterval(demoTimer.current);
+    try {
+      window.clearInterval(demoTimer.current);
+    } catch {
+      // Nothing to cancel.
+    }
     setLang(demo.lang);
     setDemoBusy(true);
     setDemoText('');
@@ -256,7 +307,11 @@ export default function App() {
       index += 4;
       setDemoText(demo.text.slice(0, index));
       if (index >= demo.text.length) {
-        window.clearInterval(demoTimer.current);
+        try {
+          window.clearInterval(demoTimer.current);
+        } catch {
+          // The demo already finished.
+        }
         setDemoText('');
         setDemoBusy(false);
         submitRef.current(demo.text, { fromDemo: true });
@@ -291,6 +346,7 @@ export default function App() {
     setLang('en');
     setScale('100');
     setQuiet(false);
+    setSound(false);
   };
 
   const totalPayments = state.payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
@@ -335,7 +391,11 @@ export default function App() {
       return;
     }
     handleTextChange(chip.value);
-    window.requestAnimationFrame(() => inputRef.current?.focus());
+    try {
+      window.requestAnimationFrame(() => inputRef.current?.focus());
+    } catch {
+      inputRef.current?.focus();
+    }
   };
 
   const advice = getAdvice(state.fields.scamType, lang);
@@ -529,10 +589,13 @@ export default function App() {
                     lang={lang}
                     payments={state.payments}
                     silent={quiet}
+                    sound={sound}
                     share={features.whatsapp}
                   />
                   <section className="timeline-section" aria-labelledby="timeline-title">
                     <h2 id="timeline-title">{t(lang, 'doThisNow')}</h2>
+                    <FillAlong fields={state.fields} payments={state.payments} lang={lang} />
+                    <EvidenceChecklist lang={lang} />
                     {features.journey && (
                       <Journey
                         lang={lang}
@@ -553,6 +616,15 @@ export default function App() {
 
       <footer className="footer">
         <button type="button" className="link" onClick={clearEverything}>{t(lang, 'clearAll')}</button>
+        <button
+          type="button"
+          className="link"
+          aria-label={t(lang, 'soundLabel')}
+          aria-pressed={sound && !quiet}
+          onClick={toggleSound}
+        >
+          {t(lang, sound && !quiet ? 'soundOn' : 'soundOff')}
+        </button>
         <p className="fineprint">{t(lang, storageOk ? 'savedNote' : 'savedFallback')}</p>
         <p className="fineprint">{t(lang, 'noRecovery')}</p>
         <p className="fineprint" hidden={state.phase === 'RESULTS'}>{t(lang, 'cannotFreeze')}</p>

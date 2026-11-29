@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clearPrefs, loadQuiet, loadScale, saveQuiet, saveScale } from '../src/storagePrefs.js';
+import {
+  clearPrefs,
+  loadFillProgress,
+  loadQuiet,
+  loadScale,
+  loadSound,
+  saveFillProgress,
+  saveQuiet,
+  saveScale,
+  saveSound,
+} from '../src/storagePrefs.js';
 
 function stubStorage(seed = {}) {
   const values = new Map(Object.entries(seed));
@@ -34,11 +44,29 @@ describe('preference persistence', () => {
     expect(saveScale('900')).toBe(false);
   });
 
-  it('clears both keys together', () => {
-    stubStorage({ 'pg.textScale': '118', 'pg.quietMode': '1' });
+  it('persists sound and fill progress in their own keys', () => {
+    const values = stubStorage();
+    expect(loadSound()).toBe(false);
+    expect(loadFillProgress()).toEqual([]);
+    expect(saveSound(true)).toBe(true);
+    expect(saveFillProgress(['amount', 'amount', 'bank'])).toBe(true);
+    expect(loadSound()).toBe(true);
+    expect(loadFillProgress()).toEqual(['amount', 'bank']);
+    expect([...values.keys()]).toEqual(['pg.sound', 'pg.fillProgress']);
+  });
+
+  it('clears every preference key together', () => {
+    stubStorage({
+      'pg.textScale': '118',
+      'pg.quietMode': '1',
+      'pg.sound': '1',
+      'pg.fillProgress': '["amount"]',
+    });
     clearPrefs();
     expect(loadScale()).toBe('100');
     expect(loadQuiet()).toBe(null);
+    expect(loadSound()).toBe(false);
+    expect(loadFillProgress()).toEqual([]);
   });
 
   it('falls back to memory-only defaults if storage throws', () => {
@@ -51,8 +79,12 @@ describe('preference persistence', () => {
     });
     expect(loadScale()).toBe('100');
     expect(loadQuiet()).toBe(null);
+    expect(loadSound()).toBe(false);
+    expect(loadFillProgress()).toEqual([]);
     expect(saveScale('118')).toBe(false);
     expect(saveQuiet(true)).toBe(false);
+    expect(saveSound(true)).toBe(false);
+    expect(saveFillProgress(['amount'])).toBe(false);
     expect(() => clearPrefs()).not.toThrow();
   });
 });

@@ -123,7 +123,7 @@ React 18 UI                     Express 4 + helmet + compression
                    compose.js     fixed EN/HI templates
                    schema.js      zod schemas + field order
                    strings.js     all UI strings
-                   uiStrings.js   First Hour Desk copy (in runtime image)
+                   uiStrings.js   docket UI copy (in runtime image)
 ```
 
 The shared modules are free of React, DOM and network calls, so the same code runs in the browser, in the API handlers and under vitest without mocks. `App.jsx` calls `extractFacts()` directly on submit; if the server is stopped the whole intake and results flow still works. The API exists for integrations and the Docker smoke test, not as a UI dependency.
@@ -221,13 +221,13 @@ The TELL screen shows a plain **ready** label and a normal `textarea`. Start Flo
 
 ## Accessibility and fallbacks
 
-- **Touch:** ≥48 px tap targets, 20 px gutters (16 px at ≤359 px), 4 px grid (`--s1`…`--s7`), a single 6 px surface radius, `env(safe-area-inset-*)` padding.
-- **Text:** **A+** cycles 100% → 118% → 136% and persists in `pg.textScale`. Body text is Hind 1.0625 rem / 1.55 (Hindi 1.125 rem / 1.75); labels 0.75 rem; reference numbers and report text are IBM Plex Mono 0.875 rem.
+- **Touch:** ≥48 px tap targets, responsive gutters (`clamp(1rem, 3.2vw, 2.5rem)`; 16 px at ≤359 px), 4 px grid (`--s1`…`--s7`), 2 px radius, `env(safe-area-inset-*)` padding.
+- **Text:** **A+** cycles 100% → 118% → 136% and persists in `pg.textScale`. Body text is Hind 1.0625 rem / 1.55 (Hindi 1.75 line-height); labels 0.75 rem; reference numbers and report text are IBM Plex Mono 0.875 rem. Headings use Teko with an Indic fallback and `overflow-wrap: break-word` so long Hindi words never push a column sideways.
 - **Language:** EN | हिं chips by default; Telugu and Tamil are behind flags and lazy-loaded. `document.documentElement.lang` follows the selected language.
 - **Focus:** moving to a new screen focuses its `h1` (`tabIndex=-1`). Only the current question, notices/toasts and the sr-only countdown use live regions. Everything is keyboard reachable with a visible 3 px focus ring.
-- **Motion:** one easing curve (`--ease`) and `--d1`…`--d3` (120 / 180 / 240 ms); surface colours, underlines, short enters and the linear send/countdown rules. No hover scale, spring, clip-path or ring dash. Under `prefers-reduced-motion` every animation and transition is `none`.
-- **Contrast:** all 15 audited pairs pass AA normal (≥4.5:1); the lowest is `ink-3 / surface-2` at 4.66:1. Colour is never the only signal — states also have words (`waiting`, `saved`, `skipped`, `current`).
-- **Resilience:** `ScreenBoundary` wraps each screen with an “Start over” fallback; browser APIs are feature-detected and wrapped in `try/catch`; blocked `localStorage` falls back to an in-memory store for the session. No horizontal scroll at 360 / 390 / 430 / 1280 px and CLS ≤ 0.02.
+- **Motion:** one easing curve (`--ease`) and `--d1`…`--d3` (120 / 180 / 280 ms), a 320 ms heading strike and a 2500 ms linear send thread. Hover changes colour only; active controls move 1 px. The directional clipped page turn is the only transform-based transition. No spring, bounce, parallax or glowing status dots. Under `prefers-reduced-motion` every animation and transition is `none` and every final state is restored explicitly.
+- **Contrast:** all 15 audited pairs pass AA normal (≥4.5:1); the lowest is `ink-3 / surface-2` at 4.89:1. Colour is never the only signal — states also have words (`waiting`, `saved`, `skipped`, `current`) and numbered stations.
+- **Resilience:** `ScreenBoundary` wraps each screen with an “Start over” fallback; browser APIs are feature-detected and wrapped in `try/catch`; blocked `localStorage` falls back to an in-memory store for the session. No horizontal scroll at 320 / 360 / 390 / 430 / 768 / 1024 / 1280 / 1440 px and CLS ≤ 0.02.
 
 ---
 
@@ -335,43 +335,43 @@ Requests are limited to 16 KB; `/api/*` is rate-limited to 60 requests per minut
 
 ## Design system
 
-**First Hour Desk** is a light, paper-and-ink system built for one urgent job. The background is a single static colour — no gradients, no atmosphere, no grain, no shadow. Structure comes from scale, whitespace and hairline ledger rules; the only colour accent is emergency red reserved for the call bar and critical states.
+**Emergency Dispatch Docket** is a paper-and-ink system built for one urgent job. A numbered case spine and one ruled sheet carry the facts; ink marks actions, a single vermillion signal marks urgency and state, and a muted gold seal marks completed stations. The ground is static — no gradients, no atmosphere, no glass, no elevated cards. See [MASTER.md](MASTER.md) for the full thesis, dials and component rules.
 
 | Token | Value | Role |
 | --- | --- | --- |
-| `--paper` | `#FBFAF7` | static page ground |
-| `--surface`, `--surface-2` | `#FFFFFF`, `#F3F1EB` | one surface per region; inset rows |
-| `--ink`, `--ink-2`, `--ink-3` | `#14171A`, `#4E565C`, `#656D73` | hierarchy by weight and tone |
-| `--rule`, `--rule-strong` | `#D7D5CE`, `#A9A79F` | 1 px ledger rules and underlines |
-| `--signal`, `--signal-on`, `--signal-wash` | `#B3261E`, `#FFFCF6`, `#FBEAE8` | 1930 bar and critical nudge |
-| `--radius`, `--radius-inner` | `0.375rem`, `0.1875rem` | the only two radii |
-| `--ease`, `--d1`…`--d3` | `cubic-bezier(.2,.7,.2,1)`, `120 / 180 / 240 ms` | all motion |
+| `--paper` | `#F4F1E8` | static newsprint ground |
+| `--surface`, `--surface-2` | `#FFFDF7`, `#EAE6D9` | one surface per region; inset rows |
+| `--ink`, `--ink-2`, `--ink-3` | `#151811`, `#474C40`, `#5F6455` | hierarchy by weight and tone |
+| `--rule`, `--rule-strong` | `#C9C4B5`, `#8E8878` | hairline rules and struck headings |
+| `--signal`, `--signal-on`, `--signal-wash`, `--seal` | `#C2391E`, `#FFF9F0`, `#FBEDE8`, `#7A5200` | 1930 bar, urgency, completed stations |
+| `--spine`, `--gutter`, `--page-max`, `--radius` | `13rem`, `clamp(1rem, 3.2vw, 2.5rem)`, `78rem`, `0.125rem` | shared desktop geometry |
+| `--ease`, `--d1`…`--d3` | `cubic-bezier(.2,.7,.2,1)`, `120 / 180 / 280 ms` | all motion |
 
-Self-hosted fonts: **Hind** 400/500/600/700 (Latin + Devanagari) for body and UI, **Teko** 500/600/700 for the countdown numerals, **IBM Plex Mono** 400/500 for references, tabular numerals and report text. Telugu/Tamil Noto subsets load lazily only when their flag/chip is selected. There are no runtime font requests to Google and no generic Inter/Space Grotesk look.
+Self-hosted fonts: **Teko** 500/600/700 for headings, wordmark and clock numerals; **Hind** 400/500/600/700 (Latin + Devanagari) for running text; **IBM Plex Mono** 400/500 for references, stations and tabular values. Faces are declared with `font-display: optional` and preloaded, so a late font cannot shift the sheet. Telugu/Tamil Noto subsets load lazily only when their flag/chip is selected. No external font request, no generic Inter/Space Grotesk look.
 
-Headings are `clamp(2.1rem, 9vw, 2.75rem) / 1.05`, section titles `1.6rem / 1.15`, countdown `clamp(4rem, 22vw, 6rem) / 0.9`; text is start-aligned and `color-scheme: light` is set. No badges, kicker labels above every heading, glowing status dots, cards nested in cards, glassmorphism or decorative SVG widgets remain.
+Headings are `clamp(2.75rem, 10vw, 4.5rem) / 0.95`, section titles `1.5rem / 1.2`, countdown `clamp(3.5rem, 18vw, 5.25rem) / 0.82`; text is start-aligned and `color-scheme: light` is set. At ≥1024 px the shell becomes a two-column grid: a sticky numbered spine and a sheet with a left rule. Below that width the spine becomes a wrapped ruled strip and every band shares one left edge. No badges, kicker spam, glowing dots, nested cards, glassmorphism or decorative SVG widgets remain.
 
 Contrast audit (`node scripts/contrast.mjs`) — 15/15 pass at ≥4.5:1:
 
 | Pair | Ratio |
 | --- | ---: |
-| ink / paper | 17.24:1 |
-| ink / surface | 17.99:1 |
-| ink / surface-2 | 15.93:1 |
-| ink-2 / paper | 7.16:1 |
-| ink-2 / surface | 7.47:1 |
-| ink-3 / paper | 5.04:1 |
-| ink-3 / surface | 5.27:1 |
-| ink-3 / surface-2 | 4.66:1 |
-| paper / ink (primary button) | 17.24:1 |
-| paper / signal (call bar) | 6.26:1 |
-| signal-on / signal | 6.38:1 |
-| signal / paper | 6.26:1 |
-| signal / surface | 6.54:1 |
-| signal / signal-wash | 5.61:1 |
-| ink / signal-wash | 15.45:1 |
+| ink / paper | 15.88:1 |
+| ink / surface | 17.64:1 |
+| ink / surface-2 | 14.37:1 |
+| ink-2 / paper | 7.83:1 |
+| ink-2 / surface | 8.69:1 |
+| ink-3 / paper | 5.40:1 |
+| ink-3 / surface | 6.00:1 |
+| ink-3 / surface-2 | 4.89:1 |
+| paper / ink (primary button) | 15.88:1 |
+| paper / signal (call bar) | 4.77:1 |
+| signal-on / signal | 5.15:1 |
+| signal / paper | 4.77:1 |
+| signal / surface | 5.30:1 |
+| signal / signal-wash | 4.72:1 |
+| ink / signal-wash | 15.70:1 |
 
-No animation library is used: CSS keyframes and linear progress rules only. The `kill-ai-slop` scan (`node .agents/skills/kill-ai-slop/scripts/scan.mjs src`) was triaged; the remaining mono-font hits are intentional and annotated with `deslop-ignore` — mono is reserved for references and tabular numerals, not decoration.
+No animation library is used: CSS keyframes, a directional clipped page turn and linear progress rules only. The `kill-ai-slop` scan (`node .agents/skills/kill-ai-slop/scripts/scan.mjs src`) reports no signals; mono use is limited to references, stations and tabular values, and real links keep their underline. The genjutsu bundle supplied `paint`, `css-native`, `mobile-principles`, `ui-ux-pro-max` and `design-audit`; `motion-principles` and `tells` were absent from the installed modules, so the motion and slop checks were applied directly from `kill-ai-slop`.
 
 ---
 
@@ -379,12 +379,12 @@ No animation library is used: CSS keyframes and linear progress rules only. The 
 
 | Budget | Measured |
 | --- | --- |
-| Initial JS ≤ 150 kB gzip | **89.65 kB gzip** (281.11 kB raw) |
-| Initial CSS ≤ 40 kB gzip | **4.65 kB gzip** main + ≈0.87 kB lazy chunks (20.74 kB raw main) |
-| Layout stability | CLS ≤ 0.02 at all widths (≈0.000007 on mobile) |
-| Responsive | No horizontal scroll at 360 / 390 / 430 / 1280 px |
+| Initial JS ≤ 150 kB gzip | **90.31 kB gzip** (282.92 kB raw) |
+| Initial CSS ≤ 40 kB gzip | **5.55 kB gzip** main + ≈0.87 kB lazy chunks (25.34 kB raw main) |
+| Layout stability | CLS ≤ 0.02 at every tested width, including Hindi first paint |
+| Responsive | No horizontal scroll at 320 / 360 / 390 / 430 / 768 / 1024 / 1280 / 1440 px |
 
-`ResultsPanel`, `FillAlong`, `EvidenceChecklist`, `Journey` and `HelpSheet` are `React.lazy` chunks. Design fonts are statically imported with `font-display: swap` so there is no late layout shift. There is no typing debounce. `/assets/*` is served immutable for one year; `index.html` is `no-cache, no-store, must-revalidate`.
+`ResultsPanel`, `FillAlong`, `EvidenceChecklist`, `Journey` and `HelpSheet` are `React.lazy` chunks. Design faces are bundled, declared with `font-display: optional` and preloaded at startup, so a late swap cannot move the sheet. There is no typing debounce. `/assets/*` is served immutable for one year; `index.html` is `no-cache, no-store, must-revalidate`.
 
 ---
 
@@ -403,12 +403,12 @@ bash scripts/verify.sh           # Docker build/health/extract/compose smoke tes
 bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 ```
 
-**GitHub Actions** (both green on `6db46bf`):
+**GitHub Actions** (both last observed green on `d8c779b`; re-run after this redesign push):
 
 - `ci.yml` — `npm ci` → `npm test` → `npm run build` → `bash scripts/verify.sh`.
 - `docker-publish.yml` — builds and pushes the image to GHCR on `main` and version tags. The image name is lowercased in a workflow step because GHCR rejects uppercase names.
 
-**Browser matrix** (headless Chrome via CDP, 130/130 checks): en and hi at 360 / 390 / 430 / 1280 px, typed Open → Tell → Check → Documents, both demos to Documents, heading focus, `tel:1930` 56 px bar, no horizontal scroll, ≥48 px targets, three receipts, print/PDF, 1930-only share, isolated countdown, CLS ≤ 0.02, burst auto-send and cancel, 136% large-text persistence, quiet mode, reduced motion (all animations `none`), offline after load, keyboard-only navigation, help-sheet focus trap, and zero console errors.
+**Browser matrix** (headless Chrome via CDP, 348/348 checks): en at 320 / 360 / 390 / 430 / 768 / 1024 / 1280 / 1440 px and hi at 360 / 768 / 1280 px, typed Open → Tell → Check → Documents, both demos to Documents, heading focus, `tel:1930` 56 px bar, no horizontal scroll, ≥48 px targets, three receipts with PREPARED stamps, numbered spine, strike and forward/back page turns, focus ink line, no clipped text, aligned sheet/footer/clock edges, print/PDF, 1930-only share, isolated countdown, CLS ≤ 0.02 on a true first paint, burst auto-send and cancel, 136% large-text persistence, quiet mode, reduced motion (all animations `none`), offline after load, keyboard-only navigation, help-sheet focus trap, and zero console errors.
 
 ---
 
@@ -440,7 +440,7 @@ bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 | No **Read aloud** button visible | Quiet mode is on by default. Tap **Quiet mode** in the header to turn it off. |
 | Dictation does not appear | Start Wispr Flow or the keyboard mic key and dictate into the text box; the app has no microphone of its own. Plain typing works identically. |
 | App renders “Start over” | A `ScreenBoundary` caught a render error; check the console and use **Start over**. |
-| Fonts look different briefly | Fonts use `font-display: swap` and are bundled locally; there is no external font request. |
+| Fonts look different briefly | Fonts are bundled locally, preloaded and use `font-display: optional`; a late font is skipped rather than swapping into a settled layout. There is no external font request. |
 
 ---
 
@@ -452,7 +452,7 @@ src/
   Countdown.jsx        isolated timer, linear rule, sr-only milestones
   DictationZone.jsx    text box, underlines, chips, send rule, help sheet
   Header.jsx           wordmark, EN/हिं, A+, quiet/speaker toggles
-  Rail.jsx             field stamps
+  Rail.jsx             numbered case spine with station states
   ResultsPanel.jsx     lazy copy/read-aloud/print receipts
   FillAlong.jsx        lazy fill-along with persisted progress
   EvidenceChecklist.jsx lazy evidence reminders
@@ -471,14 +471,14 @@ src/
   demo.js              two typed demos
   features.js          flags and enabled languages
   fonts.js             static Teko/Hind/IBM Plex Mono + lazy te/ta
-  styles.css           First Hour Desk tokens, layout, motion, print CSS
+  styles.css           Emergency Dispatch Docket tokens, layout, motion, print CSS
   uiStrings.js         re-export shim for shared UI copy
   shared/
     engine.js          pure extraction + redaction
     dialogue.js        pure reducer
     compose.js         fixed EN/HI output templates
     strings.js         merges all UI strings
-    uiStrings.js       First Hour Desk copy (present in Docker runtime)
+    uiStrings.js       docket UI copy (present in Docker runtime)
     schema.js          zod schemas and field order
 server/
   app.js               Express, helmet/CSP, no-store API, rate limit, static SPA
@@ -492,3 +492,5 @@ scripts/
 tests/                 vitest cases, including HTTP-level server.test.js
 .github/workflows/     ci.yml and docker-publish.yml
 ```
+
+`MASTER.md` at the repository root records the visual and interaction thesis, dials, tokens, responsive geometry and module status for the Emergency Dispatch Docket redesign.

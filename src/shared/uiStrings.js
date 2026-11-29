@@ -1,4 +1,4 @@
-// UI copy for the "First Hour Desk" design. Telugu and Tamil intentionally
+// UI copy for the Emergency Dispatch Docket design. Telugu and Tamil intentionally
 // carry the English copy for now.
 // NEEDS NATIVE REVIEW — te/ta keys are complete but need a native speaker's check.
 export const UI_STRINGS = {

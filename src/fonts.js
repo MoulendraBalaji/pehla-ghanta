@@ -57,6 +57,23 @@ if (typeof document !== 'undefined' && !document.getElementById('pg-optional-fon
   document.head.appendChild(style);
 }
 
+// Fetch the optional faces before React paints. With font-display: optional a
+// face that misses the first paint is skipped for the document, so preloading
+// is what keeps the real typeface on screen without a late swap — including
+// when the reader opens the app directly in Hindi.
+if (typeof document !== 'undefined') {
+  for (const [, , url] of OPTIONAL_FACES) {
+    if (document.querySelector(`link[rel="preload"][href="${url}"]`)) continue;
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'font';
+    link.type = 'font/woff2';
+    link.href = url;
+    link.crossOrigin = '';
+    document.head.appendChild(link);
+  }
+}
+
 const loaded = new Set();
 
 export async function loadDesignFonts() {

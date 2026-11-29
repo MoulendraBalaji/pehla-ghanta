@@ -7,7 +7,7 @@ const NAMES = { en: 'EN', hi: 'हिं', te: 'తె', ta: 'தமி' };
 export default function Header({ lang, setLang, scale, cycleScale, quiet, toggleQuiet }) {
   return (
     <header className="topbar">
-      <p className="wordmark">{t(lang, 'appTitle')} · Pehla Ghanta</p>
+      <p className="wordmark">{t(lang, 'appTitle')}</p>
       <div className="header-controls">
         <div className="segmented" role="group" aria-label={t(lang, 'langLabel')}>
           {enabledLanguages.map((code) => (

@@ -26,7 +26,7 @@ export default function Rail({ fields = {}, current = null, lang = 'en' }) {
         {FIELD_ORDER.map((field) => {
           const status = statusOf(field, fields[field], current);
           return (
-            <li key={field} className={`rail-notch ${status}`}>
+            <li key={field} className={`rail-notch ${status}`} data-status={status}>
               <span className="rail-mark" aria-hidden="true">{MARKS[FIELD_ORDER.indexOf(field)]}</span>
               <span className="rail-label">{t(lang, LABELS[field])}</span>
               <span className="rail-state">{t(lang, `${status}State`)}</span>

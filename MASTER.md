@@ -12,7 +12,7 @@ Warm newsprint paper (`#F4F1E8`), deep ink (`#151811`), and one vermillion signa
 
 ## Interaction thesis
 
-Dry, decisive motion in the 120–320 ms range: no spring, no bounce, no parallax, no scroll reveals. Hover only changes a rule or background colour; active controls move 1 px; the page turns directionally via a clipped slide; the heading rule strikes once on entry; the textbox grows an ink line on focus; the auto-send thread fills linearly; a PREPARED stamp lands once on copy. Reduced motion collapses all of it to instant state changes with the final state still visible.
+Dry, decisive motion in the 120–320 ms range: no spring, no bounce, no parallax, no scroll reveals. Hover only changes a rule or background colour; active controls move 1 px; the page turns forward on progress and back when a case-slip row is edited; the heading rule strikes once on entry; the current spine station ticks into vermillion; the textbox grows an ink line on focus; the auto-send thread fills linearly; a PREPARED stamp lands once on copy. Reduced motion collapses all of it to instant state changes with the final state still visible.
 
 **The one motion:** when a dictated answer crosses the burst threshold, a hairline thread beneath the answer box fills over 2500 ms; before it runs the box shows only the typed text, and cancelling removes the thread. With reduced motion the thread is shown complete immediately, so the pending state remains legible without animation.
 
@@ -51,6 +51,7 @@ Every readable text pair is audited by `scripts/contrast.mjs`; all pairs clear 4
 ## Component rules
 
 - Buttons are square-cornered, 1 px bordered, and change only colour on hover; primary is ink-on-paper inverted.
+- The masthead carries the product name once beside a single signal square; it never repeats the wordmark.
 - The help button and status pill are the only rounded marks; no badge rows.
 - The case slip, receipts, and checklist are ruled lists inside one surface, never cards inside cards.
 - The reality notice is a 4 px signal rule with plain prose, not a tinted box.
@@ -58,7 +59,9 @@ Every readable text pair is audited by `scripts/contrast.mjs`; all pairs clear 4
 
 ## Motion implementation
 
-`.screen-wrap[data-flow]` selects `page-forward` or `page-back`. `.screen-title::after`/`.question::after` run `strike` on mount. `.input-wrap::after` scales on focus-within. `.send-fill` runs `fill-rule` for 2500 ms. `.result-card.stamped::after` runs `stamp-down`; App passes `stamp` so the mark is visible in the real flow. `prefers-reduced-motion: reduce` disables every animation and transition, and restores each final state explicitly.
+`.screen-wrap[data-flow]` selects `page-forward` or `page-back`; App compares phase order, so editing a slip turns the sheet back. `.screen-title::after`/`.question::after` run `strike` on mount. `.rail-notch.current .rail-mark` runs `tick-in`. `.input-wrap::after` scales on focus-within. `.send-fill` runs `fill-rule` for 2500 ms. `.result-card.stamped::after` runs `stamp-down`; App passes `stamp` so the mark is visible in the real flow. `prefers-reduced-motion: reduce` disables every animation and transition, and restores each final state explicitly.
+
+Alignment is verified, not assumed: the browser matrix checks that the sheet, footer and timer share one left edge at every width, that station strips align on narrow screens, that the read-aloud control never overlaps a heading, and that no visible text box or label clips its content. The 400 px matrix deliberately waits for the page-turn transform to finish before measuring geometry; measuring mid-turn reports the animation's 16 px offset, not a layout fault.
 
 ## Module status
 

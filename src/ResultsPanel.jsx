@@ -50,15 +50,18 @@ function Card({ title, text, lang, silent, stamp }) {
 
 export default function ResultsPanel({ fields, lang = 'en', payments = [], silent = false, stamp = false, share = false }) {
   const texts = composeAll(fields, lang, payments);
-  const shareHref = `https://wa.me/?text=${encodeURIComponent(`${texts.call1930}\n\n${texts.bankFreeze}`)}`;
+  const shareHref = `https://wa.me/?text=${encodeURIComponent(texts.call1930)}`;
   return (
     <section className="results" aria-labelledby="results-title">
       <h2 id="results-title">{t(lang, 'results')}</h2>
       {silent && <p className="notice">{t(lang, 'whisperNote')}</p>}
       {share && (
-        <a className="secondary inline-link" href={shareHref} target="_blank" rel="noopener noreferrer">
-          {t(lang, 'shareText')}
-        </a>
+        <>
+          <a className="secondary inline-link" href={shareHref} target="_blank" rel="noopener noreferrer">
+            {t(lang, 'shareText')}
+          </a>
+          <p className="share-note">{t(lang, 'sharePointer')}</p>
+        </>
       )}
       <Card title={t(lang, 'callTitle')} text={texts.call1930} lang={lang} silent={silent} stamp={stamp} />
       <Card title={t(lang, 'bankTitle')} text={texts.bankFreeze} lang={lang} silent={silent} stamp={stamp} />

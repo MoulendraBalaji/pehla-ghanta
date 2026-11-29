@@ -22,7 +22,9 @@ body {
 
 #root { max-width: 440px; margin: 0 auto; }
 
-.shell { display: flex; flex-direction: column; gap: 16px; }
+.shell { display: flex; flex-direction: column; gap: 16px; padding-bottom: 72px; }
+.design-on > .card:first-of-type,
+.design-on > .results { margin-top: 24px; }
 
 .topbar {
   display: flex;
@@ -35,7 +37,7 @@ body {
 
 .eyebrow {
   margin: 0;
-  color: var(--sage);
+  color: #2f6348;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -63,6 +65,23 @@ body {
 
 .chip.active { border-color: var(--sage); background: #eaf3ed; color: #244d38; }
 
+.primary:active,
+.secondary:active,
+.chip:active,
+.mic:active { transform: scale(0.97); }
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 3px solid #1b2340;
+  outline-offset: 2px;
+}
+
+.design-on :is(button, input, textarea, a):focus-visible {
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.95);
+}
+
 .primary {
   min-height: 56px;
   padding: 12px 20px;
@@ -87,6 +106,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .card h2 { margin: 0 0 12px; font-size: 1.15rem; }
 
 .card h3 { margin: 0 0 8px; font-size: 1rem; }
+
+.share-note { margin: 4px 0 12px; color: #5d6270; font-size: 0.85rem; }
 
 textarea, input {
   width: 100%;
@@ -130,9 +151,9 @@ textarea { resize: vertical; line-height: 1.5; }
 .countdown-label { font-size: 0.8rem; color: #5d6270; }
 
 .countdown-digits { font-variant-numeric: tabular-nums; font-weight: 700; }
-.digit { display: inline-block; min-width: 2ch; text-align: center; }
+.digit { display: inline-block; min-width: 1.1ch; text-align: center; }
 .colon { opacity: 0.6; }
-.countdown-done { font-size: 0.95rem; color: var(--brick); }
+.countdown-done { font-size: 1.1rem; color: var(--brick); }
 
 .interim { margin: 8px 0 0; color: var(--sage); font-style: italic; }
 
@@ -145,13 +166,37 @@ textarea { resize: vertical; line-height: 1.5; }
   line-height: 1.5;
 }
 
-.mic { min-height: 56px; border-color: var(--sage); color: var(--sage); font-weight: 700; }
-.mic.listening { border-color: var(--brick); color: var(--brick); }
+.mic-wrap { position: relative; display: inline-flex; flex-direction: column; align-items: center; }
+.mic-stage { display: flex; justify-content: center; margin: 18px 0 10px; }
+.mic-label { margin-top: 8px; color: var(--ink); font-size: 0.95rem; text-align: center; }
+
+.mic {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  min-height: 88px;
+  padding: 0;
+  border: 2px solid var(--saffron);
+  border-radius: 50%;
+  background: var(--saffron);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.mic.listening {
+  border-color: var(--brick);
+  background: var(--brick);
+  color: #fff;
+  animation: mic-breathe 1.4s ease-in-out infinite;
+}
 
 .summary { white-space: pre-wrap; line-height: 1.6; }
-.edit-row .chip { font-size: 0.78rem; }
+.edit-row .chip { font-size: 0.85rem; }
 .multi-payment { padding: 12px 0; border-top: 1px solid var(--line); }
 .multi-payment p { margin: 4px 0 8px; }
+.payment-declined { color: #5d6270; font-size: 0.85rem; }
+.payment-declined .link { min-height: 48px; font-size: 0.85rem; }
 
 .back { align-self: flex-start; }
 
@@ -171,7 +216,7 @@ textarea { resize: vertical; line-height: 1.5; }
   white-space: pre-wrap;
   word-break: break-word;
   font: inherit;
-  font-size: 0.88rem;
+  font-size: 0.95rem;
   line-height: 1.55;
 }
 
@@ -179,10 +224,46 @@ textarea { resize: vertical; line-height: 1.5; }
 .card-actions .secondary { min-height: 48px; }
 
 .footer { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
-.link { align-self: flex-start; min-height: 44px; border: 0; background: none; color: var(--brick); text-decoration: underline; }
+.link { align-self: flex-start; min-height: 48px; border: 0; background: none; color: #a33a26; text-decoration: underline; }
 
-.text-mode { display: flex; flex-direction: column; gap: 12px; max-width: 440px; margin: 0 auto; }
-.text-mode pre { white-space: pre-wrap; word-break: break-word; }
+.call-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  border: 2px solid var(--saffron);
+  border-radius: 14px;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.call-bar svg { width: 20px; height: 20px; flex: none; }
+
+@media print {
+  .call-bar { display: none !important; }
+}
+
+.text-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100vh;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 20px;
+  background: #fbf6ee;
+  font-size: 18px;
+}
+.text-mode pre { white-space: pre-wrap; word-break: break-word; font-size: 1rem; }
 
 .sr-only {
   position: absolute;
@@ -215,13 +296,61 @@ textarea { resize: vertical; line-height: 1.5; }
   font-weight: 600;
 }
 
+.design-on .countdown-digits {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  min-width: 9ch;
+  white-space: nowrap;
+  font-size: clamp(2.4rem, 11vw, 3rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  color: var(--ink);
+}
+
+/* #b86a14 on cream is 4.04:1; these shades keep amber/brick intent above 4.5:1 even on translucent bars. */
+.design-on .countdown[data-level='amber'] .countdown-digits { color: #8f520d; }
+.design-on .countdown[data-level='brick'] .countdown-digits { color: #a33a26; }
+
+[lang='te'] .design-on {
+  font-family: 'Noto Sans Telugu', 'Noto Sans Devanagari', system-ui, sans-serif;
+}
+
+[lang='te'] .design-on :is(h1, h2, h3) {
+  font-family: 'Noto Sans Telugu', 'Noto Sans Devanagari', Georgia, serif;
+  font-weight: 600;
+}
+
+[lang='ta'] .design-on {
+  font-family: 'Noto Sans Tamil', 'Noto Sans Devanagari', system-ui, sans-serif;
+}
+
+[lang='ta'] .design-on :is(h1, h2, h3) {
+  font-family: 'Noto Sans Tamil', 'Noto Sans Devanagari', Georgia, serif;
+  font-weight: 600;
+}
+
+[lang='hi'] .design-on :is(p, li, .summary, .result-text) { line-height: 1.7; }
+[lang='hi'] .design-on .result-text { font-size: 0.95rem; }
+
 .design-on .topbar,
 .design-on .countdown,
 .design-on .footer {
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 20px;
-  background: var(--cream);
+  background: #fbf6ee;
+  background: rgba(251, 246, 238, 0.88);
+}
+
+@supports ((backdrop-filter: blur(6px)) or (-webkit-backdrop-filter: blur(6px))) {
+  .design-on .topbar,
+  .design-on .countdown,
+  .design-on .footer {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
 }
 
 .sky {
@@ -235,6 +364,7 @@ textarea { resize: vertical; line-height: 1.5; }
 .sky-layer {
   position: absolute;
   inset: 0;
+  z-index: 0;
   transition: opacity 2s linear;
 }
 
@@ -245,13 +375,20 @@ textarea { resize: vertical; line-height: 1.5; }
   position: absolute;
   top: 0;
   left: 0;
+  z-index: 1;
   width: 100%;
   height: 180px;
 }
 
-.mic { position: relative; overflow: hidden; }
+.design-on .card,
+.design-on .result-card {
+  position: relative;
+  z-index: 2;
+}
 
-.mic-icon { position: relative; z-index: 1; font-size: 1.1rem; }
+.mic { position: relative; overflow: visible; }
+
+.mic-icon { position: relative; z-index: 1; width: 32px; height: 32px; }
 
 .ripples {
   position: absolute;
@@ -263,8 +400,8 @@ textarea { resize: vertical; line-height: 1.5; }
 
 .ripples span {
   position: absolute;
-  width: 56px;
-  height: 56px;
+  width: 88px;
+  height: 88px;
   border: 2px solid var(--saffron);
   border-radius: 50%;
   animation: ripple 900ms ease-out forwards;
@@ -272,7 +409,12 @@ textarea { resize: vertical; line-height: 1.5; }
 
 @keyframes ripple {
   from { transform: scale(0.8); opacity: 0.85; }
-  to { transform: scale(2.4); opacity: 0; }
+  to { transform: scale(2); opacity: 0; }
+}
+
+@keyframes mic-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
 }
 
 .design-on .word-rise span {
@@ -286,9 +428,9 @@ textarea { resize: vertical; line-height: 1.5; }
 }
 
 @keyframes stamp-in {
-  0% { transform: scale(1.18) rotate(-3deg); opacity: 0; }
-  65% { transform: scale(0.97) rotate(1.5deg); opacity: 1; }
-  100% { transform: scale(1) rotate(0); opacity: 1; }
+  0% { transform: translateY(8px); opacity: 0; }
+  65% { transform: translateY(-2px); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
 }
 
 .design-on .result-card.stamped {
@@ -305,6 +447,7 @@ textarea { resize: vertical; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
   .sky-layer { transition: none !important; }
   .ripples span,
+  .mic.listening,
   .design-on .word-rise span,
   .design-on .result-card.stamped {
     animation: none !important;

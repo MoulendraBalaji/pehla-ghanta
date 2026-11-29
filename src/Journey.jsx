@@ -58,7 +58,7 @@ export default function Journey({ lang = 'en', fields, texts, ack = '', savedAck
 
       <p>
         {t(lang, 'refundPortal')}:{' '}
-        <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">
+        <a className="secondary inline-link" href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">
           cybercrime.gov.in
         </a>
       </p>

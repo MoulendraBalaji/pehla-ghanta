@@ -26,6 +26,13 @@ const WARNING_KEYS = Object.freeze({
   sensitive_removed: 'warningRedacted',
   aadhaar_ignored: 'warningAadhaar',
 });
+const FIELD_LABEL_KEYS = Object.freeze({
+  amount: 'fieldAmount',
+  when: 'fieldWhen',
+  bank: 'fieldBank',
+  ref: 'fieldRef',
+  scammer: 'fieldScammer',
+});
 
 export default function App() {
   const savedRef = useRef(null);
@@ -46,9 +53,12 @@ export default function App() {
   const [demoText, setDemoText] = useState('');
   const [storageOk, setStorageOk] = useState(true);
   const [paymentAsked, setPaymentAsked] = useState(false);
+  const [paymentDeclined, setPaymentDeclined] = useState(false);
   const [paymentInput, setPaymentInput] = useState('');
   const [rippleKey, setRippleKey] = useState(0);
   const [ack, setAck] = useState(savedRef.current?.ack || '');
+  const [countdownSr, setCountdownSr] = useState('');
+  const srMinuteRef = useRef(null);
 
   const recognitionRef = useRef(null);
   const submitRef = useRef(() => {});
@@ -116,6 +126,7 @@ export default function App() {
 
   useEffect(() => {
     if (features.factFlight && state.phase === 'CONFIRM') {
+      if (!inputRef.current || !summaryRef.current) return;
       flyFacts(state.fields, inputRef.current, summaryRef.current);
       track('fact_flight');
     }
@@ -298,17 +309,95 @@ export default function App() {
     setWords([]);
     setNotice('');
     setPaymentAsked(false);
+    setPaymentDeclined(false);
     setPaymentInput('');
     setAck('');
     setLang('en');
   };
 
   const remaining = timeLeft(state.startedAt, now);
+
+  useEffect(() => {
+    if (state.phase === 'GREET' || !state.startedAt) {
+      srMinuteRef.current = null;
+      setCountdownSr('');
+      return;
+    }
+    const minutes = remaining.expired ? 0 : remaining.minutes;
+    const milestone = remaining.expired || minutes % 10 === 0 || minutes === 5 || minutes === 1;
+    if (!milestone || srMinuteRef.current === minutes) return;
+    srMinuteRef.current = minutes;
+    setCountdownSr(t(lang, 'countdownSr').replace('{minutes}', String(minutes)));
+  }, [remaining.expired, remaining.minutes, state.phase, state.startedAt, lang]);
+
   const totalPayments = state.payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
   const summary = composeSummary(state.fields, lang, state.payments);
   const question = state.phase === 'ASK' && state.current
     ? t(lang, QUESTION_KEYS[state.current])
     : t(lang, 'storyPrompt');
+
+  const countdownLevel = remaining.expired || remaining.totalMs < 30 * 60_000
+    ? 'brick'
+    : remaining.totalMs < 60 * 60_000 ? 'amber' : 'ink';
+
+  const countdownBlock = state.phase !== 'GREET' && (
+    <>
+      <section className="countdown" role="timer" aria-live="off" data-level={countdownLevel}>
+        <span className="countdown-label">{t(lang, 'firstHour')}</span>
+        {remaining.expired ? (
+          <strong className="countdown-done">{t(lang, 'countdownDone')}</strong>
+        ) : (
+          <span className="countdown-digits">
+            <span className="digit">{pad(remaining.hours)}</span>
+            <span className="colon">:</span>
+            <span className="digit">{pad(remaining.minutes)}</span>
+            <span className="colon">:</span>
+            <span className="digit">{pad(remaining.seconds)}</span>
+          </span>
+        )}
+      </section>
+      <p className="sr-only" aria-live="polite" aria-atomic="true">{countdownSr}</p>
+    </>
+  );
+
+  const notices = (
+    <>
+      {notice && <p className="notice" role="status">{notice}</p>}
+      {state.warnings.map((code) => (
+        <p className="warning" role="status" key={code}>{t(lang, WARNING_KEYS[code] || code)}</p>
+      ))}
+      <p className="fineprint">{t(lang, 'sensitiveNote')}</p>
+    </>
+  );
+
+  const resultsBlock = state.phase === 'RESULTS' && (
+    <>
+      <p className="hint">{t(lang, 'cannotFreeze')}</p>
+      <button type="button" className="secondary back" onClick={() => dispatch({ type: 'CONFIRM' })}>
+        {t(lang, 'edit')}
+      </button>
+      <Suspense fallback={<p className="notice">{t(lang, 'results')}…</p>}>
+        <ResultsPanel
+          fields={state.fields}
+          lang={lang}
+          payments={state.payments}
+          silent={features.whisperMode && whisper}
+          stamp={features.design}
+          share={features.whatsapp}
+        />
+        {features.journey && (
+          <Journey
+            lang={lang}
+            fields={state.fields}
+            texts={composeAll(state.fields, lang, state.payments)}
+            ack={ack}
+            savedAck={savedRef.current?.ack || ''}
+            onAck={setAck}
+          />
+        )}
+      </Suspense>
+    </>
+  );
 
   return (
     <div className={features.design ? 'shell design-on' : 'shell'}>
@@ -332,28 +421,18 @@ export default function App() {
         </div>
       </header>
 
-      {state.phase !== 'GREET' && (
-        <section className="countdown" aria-live="polite">
-          <span className="countdown-label">{t(lang, 'firstHour')}</span>
-          {remaining.expired ? (
-            <strong className="countdown-done">{t(lang, 'countdownDone')}</strong>
-          ) : (
-            <span className="countdown-digits">
-              <span className="digit">{pad(remaining.hours)}</span>
-              <span className="colon">:</span>
-              <span className="digit">{pad(remaining.minutes)}</span>
-              <span className="colon">:</span>
-              <span className="digit">{pad(remaining.seconds)}</span>
-            </span>
-          )}
-        </section>
+      {state.phase === 'RESULTS' ? (
+        <>
+          {resultsBlock}
+          {countdownBlock}
+          {notices}
+        </>
+      ) : (
+        <>
+          {countdownBlock}
+          {notices}
+        </>
       )}
-
-      {notice && <p className="notice" role="status">{notice}</p>}
-      {state.warnings.map((code) => (
-        <p className="warning" role="status" key={code}>{t(lang, WARNING_KEYS[code] || code)}</p>
-      ))}
-      <p className="fineprint">{t(lang, 'sensitiveNote')}</p>
 
       {state.phase === 'GREET' && (
         <section className="card welcome">
@@ -380,8 +459,11 @@ export default function App() {
         </section>
       )}
 
+      {state.phase === 'ASK' && (
       <section className="card input-card" ref={inputRef}>
-        <h2>{question}</h2>
+        <div className="question-announce" aria-live="polite" aria-atomic="true">
+          <h2>{question}</h2>
+        </div>
         {features.whisperMode && (
           <div className="whisper-row">
             <button
@@ -400,7 +482,7 @@ export default function App() {
             setDemoText('');
             setInput(event.target.value);
           }}
-          rows={4}
+          rows={3}
           placeholder={t(lang, 'textPlaceholder')}
           aria-label={question}
         />
@@ -414,15 +496,7 @@ export default function App() {
             ))}
           </p>
         )}
-        <div className="actions">
-          <button type="button" className="primary" onClick={() => handleSubmit(input)} disabled={!input.trim()}>
-            {t(lang, 'send')}
-          </button>
-          <button type="button" className="secondary" onClick={() => handleSubmit('', { skip: true })}>
-            {t(lang, 'skip')}
-          </button>
-        </div>
-        <div className="actions">
+        <div className="mic-stage">
           <GhantaMic
             label={t(lang, listening ? 'micStop' : 'micStart')}
             listening={listening}
@@ -430,9 +504,18 @@ export default function App() {
             onClick={toggleMic}
             rippleKey={rippleKey}
           />
-          <span className="hint">{t(lang, 'scamTypeNote')}</span>
         </div>
+        <div className="actions mic-actions">
+          <button type="button" className="secondary" onClick={() => handleSubmit(input)} disabled={!input.trim()}>
+            {t(lang, 'send')}
+          </button>
+          <button type="button" className="secondary" onClick={() => handleSubmit('', { skip: true })}>
+            {t(lang, 'skip')}
+          </button>
+        </div>
+        <span className="hint">{t(lang, 'scamTypeNote')}</span>
       </section>
+      )}
 
       {state.phase === 'CONFIRM' && (
         <section className="card confirm">
@@ -441,25 +524,54 @@ export default function App() {
           <div className="edit-row">
             {FIELD_ORDER.map((field) => (
               <button key={field} type="button" className="chip" onClick={() => dispatch({ type: 'ASK', field })}>
-                {t(lang, 'edit')}: {field}
+                {t(lang, 'edit')}: {t(lang, FIELD_LABEL_KEYS[field])}
               </button>
             ))}
           </div>
           {features.multiPayment && (
             <div className="multi-payment">
               <p>{t(lang, 'morePayments')}</p>
-              {!paymentAsked ? (
+              {!paymentAsked && !paymentDeclined && (
                 <div className="actions">
-                  <button type="button" className="secondary" onClick={() => setPaymentAsked(true)}>Yes</button>
-                  <button type="button" className="secondary" onClick={() => setPaymentAsked(false)}>No</button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      setPaymentAsked(true);
+                      setPaymentDeclined(false);
+                    }}
+                  >
+                    {t(lang, 'yes')}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      setPaymentAsked(false);
+                      setPaymentDeclined(true);
+                    }}
+                  >
+                    {t(lang, 'no')}
+                  </button>
                 </div>
-              ) : state.payments.length < 10 ? (
+              )}
+              {!paymentAsked && paymentDeclined && (
+                <p className="payment-declined">
+                  {t(lang, 'noMorePayments')}{' '}
+                  <button type="button" className="link" onClick={() => setPaymentDeclined(false)}>
+                    {t(lang, 'change')}
+                  </button>
+                </p>
+              )}
+              {paymentAsked && state.payments.length < 10 ? (
                 <div className="actions">
                   <input
                     value={paymentInput}
                     onChange={(event) => setPaymentInput(event.target.value)}
                     placeholder={t(lang, 'amountQuestion')}
                     aria-label={t(lang, 'amountQuestion')}
+                    inputMode="numeric"
+                    enterKeyHint="done"
                   />
                   <button type="button" className="secondary" onClick={addPayment}>{t(lang, 'addPayment')}</button>
                 </div>
@@ -485,43 +597,27 @@ export default function App() {
         </section>
       )}
 
-      {state.phase === 'RESULTS' && (
-        <>
-          <p className="hint">{t(lang, 'cannotFreeze')}</p>
-          <button type="button" className="secondary back" onClick={() => dispatch({ type: 'CONFIRM' })}>
-            {t(lang, 'edit')}
-          </button>
-          <Suspense fallback={<p className="notice">{t(lang, 'results')}…</p>}>
-            <ResultsPanel
-              fields={state.fields}
-              lang={lang}
-              payments={state.payments}
-              silent={features.whisperMode && whisper}
-              stamp={features.design}
-              share={features.whatsapp}
-            />
-            {features.journey && (
-              <Journey
-                lang={lang}
-                fields={state.fields}
-                texts={composeAll(state.fields, lang, state.payments)}
-                ack={ack}
-                savedAck={savedRef.current?.ack || ''}
-                onAck={setAck}
-              />
-            )}
-          </Suspense>
-        </>
-      )}
-
       <footer className="footer">
         <button type="button" className="link" onClick={clearEverything}>{t(lang, 'clearAll')}</button>
         <p className="fineprint">{t(lang, storageOk ? 'savedNote' : 'savedFallback')}</p>
         <p className="fineprint">{t(lang, 'noRecovery')}</p>
-        <p className="fineprint">{t(lang, 'cannotFreeze')}</p>
+        <p className="fineprint" hidden={state.phase === 'RESULTS'}>{t(lang, 'cannotFreeze')}</p>
         {features.llm && <p className="fineprint">{t(lang, 'llmNote')}</p>}
         {features.metrics && <p className="fineprint">{t(lang, 'metricsOn')}</p>}
       </footer>
+
+      <a className="call-bar" href="tel:1930" aria-label={t(lang, 'call1930Bar')}>
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+          <path
+            d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5Z"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <span>{t(lang, 'call1930Bar')}</span>
+      </a>
     </div>
   );
 }

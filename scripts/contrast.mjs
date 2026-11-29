@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-// Dependency-free WCAG 2.1 contrast audit for the "First Hour Desk" palette.
+// Dependency-free WCAG 2.1 contrast audit for the "Emergency Dispatch Docket" palette.
 // Every listed pair is used for readable text; each is held to the normal-text
 // AA threshold of 4.5:1.
 
 const palette = {
-  paper: '#FBFAF7',
-  surface: '#FFFFFF',
-  'surface-2': '#F3F1EB',
-  ink: '#14171A',
-  'ink-2': '#4E565C',
-  'ink-3': '#656D73',
-  signal: '#B3261E',
-  'signal-on': '#FFFCF6',
-  'signal-wash': '#FBEAE8',
+  paper: '#F4F1E8',
+  surface: '#FFFDF7',
+  'surface-2': '#EAE6D9',
+  ink: '#151811',
+  'ink-2': '#474C40',
+  'ink-3': '#5F6455',
+  signal: '#C2391E',
+  'signal-on': '#FFF9F0',
+  'signal-wash': '#FBEDE8',
 };
 
 const AA_NORMAL = 4.5;

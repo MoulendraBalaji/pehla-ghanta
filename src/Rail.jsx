@@ -10,7 +10,7 @@ const LABELS = {
   scammer: 'fieldScammer',
 };
 
-const MARKS = { pending: '○', filled: '✓', skipped: '–', current: '●' };
+const MARKS = Object.freeze(FIELD_ORDER.map((_, index) => String(index + 1).padStart(2, '0')));
 
 function statusOf(field, value, current) {
   if (field === current) return 'current';
@@ -27,7 +27,7 @@ export default function Rail({ fields = {}, current = null, lang = 'en' }) {
           const status = statusOf(field, fields[field], current);
           return (
             <li key={field} className={`rail-notch ${status}`}>
-              <span className="rail-mark" aria-hidden="true">{MARKS[status]}</span>
+              <span className="rail-mark" aria-hidden="true">{MARKS[FIELD_ORDER.indexOf(field)]}</span>
               <span className="rail-label">{t(lang, LABELS[field])}</span>
               <span className="rail-state">{t(lang, `${status}State`)}</span>
             </li>

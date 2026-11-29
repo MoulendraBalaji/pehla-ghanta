@@ -45,6 +45,7 @@ const FIELD_LABEL_KEYS = Object.freeze({
   scammer: 'fieldScammer',
 });
 const BANK_CHIPS = Object.freeze(['PhonePe', 'Google Pay', 'Paytm', 'SBI', 'HDFC', 'ICICI', 'Axis']);
+const PHASE_ORDER = Object.freeze(['GREET', 'ASK', 'CONFIRM', 'RESULTS']);
 const TIME_CHIPS = Object.freeze([
   { id: 'just', labelKey: 'chipJustNow', value: 'just now' },
   { id: '15', labelKey: 'chip15', value: '15 minutes ago' },
@@ -99,6 +100,13 @@ export default function App() {
   const phaseRef = useRef(state.phase);
   const currentRef = useRef(state.current);
   const stopRead = useRef(() => {});
+  const previousPhaseIndex = useRef(PHASE_ORDER.indexOf(state.phase));
+  const phaseIndex = PHASE_ORDER.indexOf(state.phase);
+  const flow = phaseIndex >= previousPhaseIndex.current ? 'forward' : 'back';
+
+  useEffect(() => {
+    previousPhaseIndex.current = phaseIndex;
+  }, [phaseIndex]);
 
   useEffect(() => {
     const ok = saveCase({ ...state, lang, quiet, ack });
@@ -416,7 +424,7 @@ export default function App() {
   );
 
   return (
-    <div className="shell">
+    <div className={state.phase === 'GREET' ? 'shell' : 'shell in-case'}>
       <Header
         lang={lang}
         setLang={setLang}
@@ -428,9 +436,9 @@ export default function App() {
 
       {state.phase !== 'GREET' && <Countdown startedAt={state.startedAt} lang={lang} />}
       {state.phase !== 'GREET' && <Rail fields={state.fields} current={state.current} lang={lang} />}
-      {notices}
+      <div className="notices">{notices}</div>
 
-      <div className="screen-wrap" key={state.phase}>
+      <div className="screen-wrap" data-flow={flow} key={state.phase}>
         <ScreenBoundary
           message={t(lang, 'bugNote')}
           resetLabel={t(lang, 'startCase')}
@@ -588,6 +596,7 @@ export default function App() {
                     silent={quiet}
                     sound={sound}
                     share={features.whatsapp}
+                    stamp
                   />
                   <section className="timeline-section" aria-labelledby="timeline-title">
                     <h2 id="timeline-title">{t(lang, 'doThisNow')}</h2>

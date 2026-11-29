@@ -1,13 +1,13 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import features, { enabledLanguages } from './features.js';
-import { createInitialState, dialogueReducer, QUESTION_KEYS } from './shared/dialogue.js';
+import { createInitialState, dialogueReducer, isYesPhrase, QUESTION_KEYS } from './shared/dialogue.js';
 import { extractFacts } from './shared/engine.js';
 import { composeAll, composeSummary } from './shared/compose.js';
 import { FIELD_ORDER } from './shared/schema.js';
 import { t } from './shared/strings.js';
 import { loadCase, saveCase, clearCase } from './storage.js';
 import { timeLeft, pad } from './countdown.js';
-import { createRecognition, getRecognitionSupport } from './speech.js';
+import { createRecognition, getRecognitionSupport, speakText } from './speech.js';
 import { DEMOS } from './demo.js';
 import { useNow } from './hooks.js';
 import { loadDesignFonts, loadLanguageFont } from './fonts.js';
@@ -58,9 +58,35 @@ export default function App() {
   const phaseRef = useRef(state.phase);
   const currentRef = useRef(state.current);
   const manualStopRef = useRef(false);
+  const loopRef = useRef(false);
+  const listeningRef = useRef(false);
+  const speakStopRef = useRef(() => {});
+  const storyDoneRef = useRef(false);
   const now = useNow(1000);
   const skyNow = useNow(30_000);
   const support = useMemo(() => getRecognitionSupport(), []);
+
+  const setListeningState = useCallback((value) => {
+    listeningRef.current = Boolean(value);
+    setListening(Boolean(value));
+  }, []);
+
+  const showResults = useCallback(() => {
+    withSunWipe(() => {
+      dispatch({ type: 'RESULTS' });
+      playBell();
+      track('results');
+    });
+  }, []);
+
+  const startListening = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    window.setTimeout(() => {
+      if (recognitionRef.current && !listeningRef.current && loopRef.current && !whisper) {
+        setListeningState(recognitionRef.current.start());
+      }
+    }, 250);
+  }, [whisper, setListeningState]);
 
   useEffect(() => {
     const ok = saveCase({ ...state, lang, whisper, ack });
@@ -98,6 +124,14 @@ export default function App() {
   const handleSubmit = useCallback((raw, options = {}) => {
     const text = String(raw || '').trim();
     if (!text && !options.skip) return;
+    storyDoneRef.current = true;
+    if (state.phase === 'CONFIRM' && isYesPhrase(text)) {
+      showResults();
+      setInput('');
+      setInterim('');
+      track(options.fromMic ? 'story_mic' : options.fromDemo ? 'story_demo' : 'story');
+      return;
+    }
     const at = new Date();
     let facts = null;
     let warnings = [];
@@ -129,7 +163,7 @@ export default function App() {
     setInput('');
     setInterim('');
     track(options.fromMic ? 'story_mic' : options.fromDemo ? 'story_demo' : options.skip ? 'skip' : 'story');
-  }, [state.phase, whisper]);
+  }, [state.phase, whisper, showResults]);
 
   useEffect(() => {
     submitRef.current = handleSubmit;
@@ -141,19 +175,18 @@ export default function App() {
     if (state.phase === 'RESULTS') {
       manualStopRef.current = true;
       recognitionRef.current?.stop();
-      setListening(false);
+      setListeningState(false);
     }
-  }, [state.phase, state.current]);
+  }, [state.phase, state.current, setListeningState]);
 
   useEffect(() => {
     if (!support.supported || !micEnabled) {
       recognitionRef.current = null;
       return undefined;
     }
-    let disposed = false;
     const recognition = createRecognition({
       lang: lang === 'hi' ? 'hi-IN' : 'en-IN',
-      whisper: (features.whisperMode && whisper) || features.voiceLoop,
+      whisper: features.whisperMode && whisper,
       onInterim: (partial) => {
         setInterim(partial);
         setRippleKey((value) => value + 1);
@@ -164,49 +197,64 @@ export default function App() {
           fromMic: true,
           field: phaseRef.current === 'ASK' ? currentRef.current : undefined,
         });
-        if (features.voiceLoop && phaseRef.current !== 'RESULTS' && !disposed) {
-          recognitionRef.current?.stop();
-        }
       },
       onError: (error) => {
-        setListening(false);
+        setListeningState(false);
+        if (!/no-speech|aborted/i.test(error)) loopRef.current = false;
         if (/not-allowed|service-not-allowed|denied/i.test(error)) {
           manualStopRef.current = true;
           setMicEnabled(false);
           track('mic_fallback');
           setNotice(t(lang, 'micDenied'));
-        } else {
+        } else if (!/no-speech|aborted/i.test(error)) {
           setNotice(t(lang, 'micUnsupported'));
         }
       },
       onEnd: () => {
-        setListening(false);
-        if (disposed || manualStopRef.current || !features.voiceLoop || !micEnabled) return;
-        if (phaseRef.current === 'RESULTS') return;
-        if (recognitionRef.current?.start()) setListening(true);
+        setListeningState(false);
       },
     });
     recognitionRef.current = recognition;
+    return () => recognition?.stop();
+  }, [support.supported, micEnabled, lang, whisper, setListeningState]);
+
+  useEffect(() => {
+    if (!features.voiceLoop || !loopRef.current || whisper || !support.supported || !micEnabled || !storyDoneRef.current) {
+      return undefined;
+    }
+    let text = '';
+    if (state.phase === 'ASK' && state.current) {
+      text = t(lang, QUESTION_KEYS[state.current]);
+    } else if (state.phase === 'CONFIRM') {
+      text = `${composeSummary(state.fields, lang, state.payments)} ${t(lang, 'sayYes')}`;
+    } else {
+      return undefined;
+    }
+    const stop = speakText(text, lang, startListening, startListening);
+    speakStopRef.current = stop;
     return () => {
-      disposed = true;
-      recognition?.stop();
+      stop();
+      speakStopRef.current = () => {};
     };
-  }, [support.supported, micEnabled, lang, whisper]);
+  }, [state.phase, state.current, lang, whisper, support.supported, micEnabled, startListening]);
 
   useEffect(() => () => window.clearInterval(demoTimer.current), []);
 
   const toggleMic = () => {
+    speakStopRef.current();
     if (!recognitionRef.current) {
       setNotice(t(lang, 'micUnsupported'));
       return;
     }
-    if (listening) {
+    if (listeningRef.current) {
       manualStopRef.current = true;
+      loopRef.current = false;
       recognitionRef.current.stop();
-      setListening(false);
+      setListeningState(false);
     } else {
       manualStopRef.current = false;
-      setListening(recognitionRef.current.start());
+      loopRef.current = features.voiceLoop && !whisper;
+      setListeningState(recognitionRef.current.start());
     }
   };
 
@@ -240,15 +288,10 @@ export default function App() {
     }
   };
 
-  const showResults = () => {
-    withSunWipe(() => {
-      dispatch({ type: 'RESULTS' });
-      playBell();
-      track('results');
-    });
-  };
-
   const clearEverything = () => {
+    loopRef.current = false;
+    speakStopRef.current();
+    storyDoneRef.current = false;
     clearCase();
     dispatch({ type: 'RESET' });
     setInput('');
@@ -269,7 +312,7 @@ export default function App() {
 
   return (
     <div className={features.design ? 'shell design-on' : 'shell'}>
-      {features.design && <GoldenHourSky now={skyNow} startedAt={state.startedAt} />}
+      {features.design && <GoldenHourSky now={skyNow} startedAt={state.phase === 'GREET' ? null : state.startedAt} />}
       <header className="topbar">
         <div>
           <p className="eyebrow">{t(lang, 'tagline')}</p>
@@ -317,9 +360,10 @@ export default function App() {
           <h2>{t(lang, 'storyPrompt')}</h2>
           <button type="button" className="primary" onClick={() => {
             dispatch({ type: 'GREET', startedAt: Date.now() });
-            if (features.voiceLoop && micEnabled && support.supported && recognitionRef.current && !listening) {
-              manualStopRef.current = false;
-              setListening(recognitionRef.current.start());
+            loopRef.current = features.voiceLoop && !whisper && micEnabled && support.supported;
+            if (loopRef.current) {
+              const listen = startListening;
+              speakStopRef.current = speakText(t(lang, 'storyPrompt'), lang, listen, listen);
             }
             track('greet');
           }}>
@@ -443,6 +487,7 @@ export default function App() {
 
       {state.phase === 'RESULTS' && (
         <>
+          <p className="hint">{t(lang, 'cannotFreeze')}</p>
           <button type="button" className="secondary back" onClick={() => dispatch({ type: 'CONFIRM' })}>
             {t(lang, 'edit')}
           </button>
@@ -472,8 +517,8 @@ export default function App() {
       <footer className="footer">
         <button type="button" className="link" onClick={clearEverything}>{t(lang, 'clearAll')}</button>
         <p className="fineprint">{t(lang, storageOk ? 'savedNote' : 'savedFallback')}</p>
-        {features.factFlight && <p className="fineprint">{t(lang, 'factFlightNote')}</p>}
-        {features.sunWipe && <p className="fineprint">{t(lang, 'sunWipeNote')}</p>}
+        <p className="fineprint">{t(lang, 'noRecovery')}</p>
+        <p className="fineprint">{t(lang, 'cannotFreeze')}</p>
         {features.llm && <p className="fineprint">{t(lang, 'llmNote')}</p>}
         {features.metrics && <p className="fineprint">{t(lang, 'metricsOn')}</p>}
       </footer>

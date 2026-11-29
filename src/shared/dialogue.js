@@ -20,11 +20,15 @@ export const SKIP_PHRASES = Object.freeze([
   'skip', 'skip for now', 'chhod do', 'chhodo', 'chhod dijiye',
   'pata nahi', 'pata nahin', 'nahi pata', 'nahin pata', 'malum nahi', 'malum nahin',
   "i don't know", 'i dont know', 'dont know', 'no idea', 'not sure',
+  'no', 'nope', 'na', 'nahi', 'nahin', 'nahi hai',
   'स्किप', 'छोड़ दो', 'छोड़ दें', 'नहीं पता', 'पता नहीं', 'पता नहीं है', 'मालूम नहीं',
+  'नहीं', 'ना', 'नहीं है',
 ]);
 
 export const YES_PHRASES = Object.freeze([
   'yes', 'yes please', 'haan', 'ha', 'हाँ', 'हां', 'हाँ जी', 'हां जी',
+  'haan ji', 'haanji', 'ji haan', 'ji', 'sahi', 'sahi hai', 'सही', 'सही है', 'जी',
+  'avunu', 'అవును', 'సరే', 'aam', 'ஆம்', 'சரி',
   'correct', 'that sounds right', 'theek hai', 'ठीक है', 'ok', 'okay', 'ओके',
 ]);
 
@@ -46,7 +50,9 @@ function tidyRef(text) {
 }
 
 function looksLikeRef(value, raw) {
-  return raw.split(/\s+/).length <= 4 && /^[A-Za-z0-9._:-]{6,40}$/.test(value);
+  return /\d/.test(value)
+    && /^[A-Za-z0-9._:-]{6,40}$/.test(value)
+    && raw.split(/\s+/).length <= 4;
 }
 
 export function createInitialState(startedAt = Date.now(), saved = null) {
@@ -104,6 +110,7 @@ export function dialogueReducer(state, action) {
       const rawText = action.text ? tidy(action.text) : '';
       const safe = rawText ? redact(rawText) : { text: rawText, changed: false, warnings: [] };
       const safeText = tidy(safe.text);
+      const shortAnswer = safeText.split(/\s+/).length <= 6;
 
       if (safe.changed || action.redacted) redacted = true;
       if (safe.changed) {
@@ -135,10 +142,11 @@ export function dialogueReducer(state, action) {
         redacted = redacted || extraction.redacted || Boolean(action.redacted);
       }
 
-      // Free-text answers must survive when the extractor cannot name them:
-      // "Saraswat Co-operative Bank", "morning around eight", or an
-      // alphanumeric transaction reference are all valid answers.
-      if (target && safeText) {
+      // Short free-text answers must survive when the extractor cannot name
+      // them: "Saraswat Co-operative Bank", "morning around eight", or an
+      // alphanumeric transaction reference are all valid answers. Long rambles
+      // are not stored, so the same question is asked again.
+      if (target && safeText && shortAnswer) {
         const missing = fields[target] === null || fields[target] === undefined || fields[target] === '';
         if (missing) {
           if (target === 'when') {

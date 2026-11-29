@@ -25,6 +25,7 @@ export const extractRequestSchema = z.object({
 export const composeRequestSchema = z.object({
   fields: fieldsSchema,
   lang: z.enum(['en', 'hi', 'te', 'ta']).default('en'),
+  payments: z.array(z.object({ amount: z.number().nonnegative() })).max(10).default([]),
 });
 
 export function emptyFields() {

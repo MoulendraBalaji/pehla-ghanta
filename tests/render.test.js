@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App.jsx';
 import GoldenHourSky from '../src/GoldenHourSky.jsx';
 import ResultsPanel from '../src/ResultsPanel.jsx';
@@ -15,6 +15,8 @@ const fields = {
   scamType: 'collect_request',
 };
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('server-rendered UI', () => {
   it('renders the initial screen without browser APIs', () => {
     const html = renderToStaticMarkup(React.createElement(App));
@@ -22,7 +24,36 @@ describe('server-rendered UI', () => {
     expect(html).toContain(STRINGS.en.storyPrompt);
     expect(html).toContain(STRINGS.en.start);
     expect(html).toContain('class="sky"');
-    expect(html).not.toMatch(/guarantee|will recover|refund assured|We cannot/i);
+    expect(html).toContain(STRINGS.en.noRecovery);
+    expect(html).toContain(STRINGS.en.cannotFreeze);
+    expect(html).not.toContain(STRINGS.en.factFlightNote);
+    expect(html).not.toContain(STRINGS.en.sunWipeNote);
+    expect(html).not.toMatch(/guarantee|will recover|refund assured/i);
+  });
+
+  it('shows the freeze limit once at the top of the results screen', () => {
+    const saved = {
+      phase: 'RESULTS',
+      startedAt: Date.now(),
+      current: null,
+      fields,
+      warnings: [],
+      redacted: false,
+      payments: [],
+      lang: 'en',
+    };
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: () => JSON.stringify({ savedAt: Date.now(), value: saved }),
+        setItem: vi.fn(),
+        removeItem: vi.fn(),
+      },
+      location: { hostname: 'localhost' },
+      isSecureContext: true,
+    });
+    const html = renderToStaticMarkup(React.createElement(App));
+    expect(html).toContain(`<p class="hint">${STRINGS.en.cannotFreeze}</p>`);
+    expect(html.match(/We cannot freeze money/g)).toHaveLength(2);
   });
 
   it('moves the sun across the three-hour session window', () => {
@@ -43,6 +74,18 @@ describe('server-rendered UI', () => {
     expect(dusk).toContain('class="sky-layer sky-dusk" style="opacity:1"');
   });
 
+  it('fades the sky layers progressively across the session', () => {
+    const startedAt = 1000;
+    const at = (hours, startValue = startedAt) => renderToStaticMarkup(
+      React.createElement(GoldenHourSky, { now: startedAt + hours * 3_600_000, startedAt: startValue }),
+    );
+    expect(at(0)).toContain('class="sky-layer sky-gold" style="opacity:1"');
+    expect(at(1.5)).toContain('class="sky-layer sky-gold" style="opacity:0.5"');
+    expect(at(1.5)).toContain('class="sky-layer sky-dusk" style="opacity:0.5"');
+    expect(at(3)).toContain('class="sky-layer sky-dusk" style="opacity:1"');
+    expect(at(1.5, null)).toContain('class="sky-layer sky-gold" style="opacity:1"');
+  });
+
   it('renders report cards with extra payments and no recovery promises', () => {
     const html = renderToStaticMarkup(React.createElement(ResultsPanel, {
       fields,
@@ -51,8 +94,8 @@ describe('server-rendered UI', () => {
       stamp: true,
       share: true,
     }));
-    expect(html).toContain('Additional payments: ₹500. Total: ₹500.');
-    expect(html).toContain('40 minutes ago (2026-01-15T11:20:00.000Z)');
+    expect(html).toContain('Additional payments: ₹500. Total paid: ₹3,000.');
+    expect(html).toContain('40 minutes ago (about 4:50 PM IST)');
     expect(html).toContain('class="result-card stamped"');
     expect(html).toContain('wa.me/?text=');
     expect(html).not.toMatch(/guarantee|will recover|refund assured|We cannot/i);

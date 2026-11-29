@@ -235,7 +235,7 @@ export function extractTime(input, now = new Date()) {
 
 const AADHAAR_WORDS = /aadhaar|aadhar|adhaar|आधार|आधारकार्ड/i;
 const REF_WORDS = /ref|reference|upi|txn|transaction|ट्रांजैक्शन|रिफरेंस|रिफ/i;
-const PHONE_WORDS = /phone|mobile|number|नंबर|मोबाइल/i;
+const PHONE_WORDS = /\bphone(?!pe)\b|\bmobile\b|\bnumber\b|(?<!\p{L})फोन(?!पे)(?!\p{L})|(?<!\p{L})नंबर(?!\p{L})|(?<!\p{L})मोबाइल(?!\p{L})|\bscammer\b|\bfraudster\b|\bcaller\b|(?<!\p{L})ठग(?!\p{L})/iu;
 const EMAIL_DOMAINS = /gmail|yahoo|outlook|hotmail|icloud|proton/i;
 
 export function collapseDigitGroups(input) {
@@ -324,7 +324,7 @@ const BANK_ALIASES = Object.freeze([
   { name: 'Razorpay', aliases: ['razorpay'] },
   { name: 'BharatPe', aliases: ['bharatpe'] },
   { name: 'Samsung Pay', aliases: ['samsung pay'] },
-  { name: 'Airtel Payments Bank', aliases: ['airtel payments bank', 'airtel payment bank', 'airtel'] },
+  { name: 'Airtel Payments Bank', aliases: ['airtel payments bank', 'airtel payment bank', 'airtel bank'] },
 ]);
 
 const ALIAS_LOOKUP = BANK_ALIASES.flatMap((bank) =>

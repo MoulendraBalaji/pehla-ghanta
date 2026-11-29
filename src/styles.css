@@ -235,7 +235,7 @@ textarea { resize: vertical; line-height: 1.5; }
 .sky-layer {
   position: absolute;
   inset: 0;
-  transition: opacity 30s linear;
+  transition: opacity 2s linear;
 }
 
 .sky-gold { background: linear-gradient(180deg, #f7d38a 0%, #e8892b 48%, #b3402a 100%); }
@@ -303,7 +303,7 @@ textarea { resize: vertical; line-height: 1.5; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sky-layer,
+  .sky-layer { transition: none !important; }
   .ripples span,
   .design-on .word-rise span,
   .design-on .result-card.stamped {

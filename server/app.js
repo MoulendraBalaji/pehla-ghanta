@@ -113,7 +113,7 @@ export function createApp() {
   app.post('/api/compose', (req, res) => {
     const parsed = composeRequestSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'invalid_request' });
-    return res.json({ ok: true, texts: composeAll(parsed.data.fields, parsed.data.lang) });
+    return res.json({ ok: true, texts: composeAll(parsed.data.fields, parsed.data.lang, parsed.data.payments) });
   });
 
   app.use(

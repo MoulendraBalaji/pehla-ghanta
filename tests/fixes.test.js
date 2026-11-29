@@ -156,7 +156,7 @@ describe('Phase 4 composition fixes', () => {
     const payments = [{ amount: 500 }];
     const texts = composeAll(reportFields, 'en', payments);
     for (const text of Object.values(texts)) {
-      expect(text).toContain('Additional payments: ₹500. Total: ₹500.');
+      expect(text).toContain('Additional payments: ₹500. Total paid: ₹3,000.');
     }
     expect(composeSummary(reportFields, 'hi', payments)).toContain('अतिरिक्त भुगतान');
     expect(composeCall(reportFields, 'en', payments)).toContain('Additional payments');
@@ -166,7 +166,7 @@ describe('Phase 4 composition fixes', () => {
 
   it('uses a readable time phrase and safer bank/portal wording', () => {
     const texts = composeAll(reportFields, 'en');
-    expect(texts.bankFreeze).toContain('40 minutes ago (2026-01-15T11:20:00.000Z)');
+    expect(texts.bankFreeze).toContain('was made 40 minutes ago using ICICI Bank');
     expect(texts.bankFreeze.toLowerCase()).toContain('fraudulent');
     expect(texts.portalComplaint.trim().endsWith(
       'Please register this complaint and share an acknowledgement number.',
@@ -244,5 +244,146 @@ describe('Phase 6 UI fixes', () => {
     const update = vi.fn();
     expect(withSunWipe(update)).toBe('transition');
     expect(flushSync).toHaveBeenCalledWith(update);
+  });
+});
+
+describe('Round 2 Phase 1: compose totals and times', () => {
+  const fields = { ...reportFields, amount: 1000, scamType: 'other' };
+  const extras = [{ amount: 2000 }, { amount: 3000 }];
+  const texts = () => composeAll(fields, 'en', extras);
+
+  it('adds the main payment to the extra-payment total', () => {
+    for (const text of Object.values(texts())) {
+      expect(text).toContain('Additional payments: ₹2,000, ₹3,000. Total paid: ₹6,000.');
+    }
+    expect(composeSummary(fields, 'hi', extras)).toContain('कुल राशि: ₹6,000।');
+    const noMain = composeAll({ ...fields, amount: null }, 'en', extras);
+    for (const text of Object.values(noMain)) {
+      expect(text).toContain('Additional payments: ₹2,000, ₹3,000.');
+      expect(text).not.toContain('Total paid');
+    }
+  });
+
+  it('never prints a raw ISO timestamp', () => {
+    const all = Object.values(texts()).join('\n');
+    expect(all).not.toMatch(/T\d{2}:|Z\)/);
+    expect(composeCall({ ...fields, when: { label: '20 minutes ago', at: '2026-11-28T09:40:00.000Z' } }, 'en'))
+      .toContain('Time of payment: 20 minutes ago (about 3:10 PM IST).');
+  });
+
+  it('uses a grammatical article in the English summary', () => {
+    expect(composeSummary({ ...emptyFields, scamType: 'other' }, 'en'))
+      .toContain('You reported an online scam');
+    expect(composeSummary({ ...emptyFields, scamType: 'investment' }, 'en'))
+      .toContain('You reported an investment scam');
+    expect(composeSummary({ ...emptyFields, scamType: 'collect_request' }, 'en'))
+      .toContain('You reported a UPI collect request scam');
+  });
+
+  it('formats the bank sentence clause without adding at before relative times', () => {
+    const bank = (when) => composeBankFreeze({ ...fields, when }, 'en');
+    expect(bank({ label: '4:15 PM IST', at: null })).toContain('was made at 4:15 PM IST using');
+    expect(bank({ label: 'just now', at: '2026-11-28T10:45:00.000Z' })).toContain('was made just now using');
+    expect(bank({ label: '20 minutes ago', at: '2026-11-28T09:40:00.000Z' }))
+      .toContain('was made 20 minutes ago using');
+    expect(bank({ label: '20 minutes ago', at: '2026-11-28T09:40:00.000Z' }))
+      .not.toContain('at 20 minutes');
+    expect(bank(null)).toContain('was made (time: pending) using');
+  });
+});
+
+describe('Round 2 Phase 3: voice guide', () => {
+  it('does not report speech completion after cancel()', () => {
+    const utterances = [];
+    class FakeUtterance {
+      constructor(text) {
+        this.text = text;
+        utterances.push(this);
+      }
+    }
+    const speak = vi.fn();
+    vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
+    vi.stubGlobal('window', {
+      speechSynthesis: {
+        getVoices: () => [{ lang: 'en-IN' }],
+        cancel: vi.fn(),
+        speak,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
+    const onEnd = vi.fn();
+    const stop = speakText('One. Two.', 'en', vi.fn(), onEnd);
+    stop();
+    utterances[1].onend();
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+});
+
+describe('Round 2 Phase 4: dialogue answer limits', () => {
+  const ramble = 'mujhe samajh nahi aa raha kya hua usne phone kiya aur maine sab kuch bataya';
+
+  it('skips the ref question on spoken no answers', () => {
+    for (const answer of ['no', 'nahi', 'नहीं']) {
+      expect(dialogueReducer(ask('ref'), { type: 'STORY', text: answer }).fields.ref).toBe('pending');
+    }
+  });
+
+  it('treats Haan ji as yes without storing it as a reference', () => {
+    expect(isYesPhrase('Haan ji')).toBe(true);
+    expect(isYesPhrase('haan ji')).toBe(true);
+    expect(dialogueReducer(ask('ref'), { type: 'STORY', text: 'Haan ji' }).fields.ref).toBeNull();
+    expect(dialogueReducer({ ...createInitialState(1000), phase: 'CONFIRM', current: null }, {
+      type: 'STORY',
+      text: 'haan ji',
+    }).phase).toBe('RESULTS');
+  });
+
+  it('does not store rambles for bank, scammer, or time', () => {
+    const complete = {
+      amount: 1000,
+      when: { label: 'today', at: null },
+      bank: 'HDFC Bank',
+      ref: '123456789',
+      scammer: 'fraud@ybl',
+      scamType: 'other',
+    };
+    for (const field of ['bank', 'scammer', 'when']) {
+      const state = {
+        ...createInitialState(1000),
+        phase: 'ASK',
+        current: field,
+        fields: { ...complete, [field]: null },
+      };
+      const next = dialogueReducer(state, { type: 'STORY', text: ramble });
+      expect(next.fields[field]).toBeNull();
+      expect(next.current).toBe(field);
+    }
+  });
+
+  it('still stores a short alphanumeric reference', () => {
+    expect(dialogueReducer(ask('ref'), { type: 'STORY', text: 'SBIN2611281234' }).fields.ref)
+      .toBe('SBIN2611281234');
+  });
+
+  it('still extracts named facts from a long answer', () => {
+    const next = dialogueReducer(ask('bank'), {
+      type: 'STORY',
+      text: 'mujhe lagta hai ki payment HDFC Bank se hua tha aur maine bank se baat bhi ki',
+    });
+    expect(next.fields.bank).toBe('HDFC Bank');
+  });
+});
+
+describe('Round 2 Phase 5: engine context fixes', () => {
+  it('only matches Airtel Payments Bank by its full name', () => {
+    expect(detectBank('airtel number se call aaya')).toBeNull();
+    expect(detectBank('Airtel Payments Bank')).toBe('Airtel Payments Bank');
+  });
+
+  it('keeps PhonePe references distinct from scammer phone numbers', () => {
+    const facts = extractFacts('PhonePe se 1000 rupees bheje, ref 412345678901, scammer 9876543210', { now: NOW });
+    expect(facts.fields.ref).toBe('412345678901');
+    expect(facts.fields.scammer).toBe('9876543210');
   });
 });

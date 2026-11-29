@@ -1,11 +1,10 @@
-// Every P1/P2 capability is a flag. Turn one off here if it misbehaves.
-// Override locally with ?flags=design:1,whisper:0 or localStorage key pg.flags.
+// Every capability is a flag. Turn one off here if it misbehaves.
+// Override locally with ?flags=design:1,quietMode:0 or localStorage key pg.flags.
 import { STRINGS } from './shared/strings.js';
 
 const defaults = Object.freeze({
   design: true,
-  whisperMode: true,
-  voiceLoop: true,
+  quietMode: true,
   multiPayment: true,
   telugu: false,
   tamil: false,

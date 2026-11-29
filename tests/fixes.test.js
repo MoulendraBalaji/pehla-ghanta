@@ -188,7 +188,8 @@ describe('Phase 5 string fixes', () => {
 
 describe('Phase 6 UI fixes', () => {
   it('enables the intended feature defaults', () => {
-    expect(features.voiceLoop).toBe(true);
+    expect(features.voiceLoop).toBeUndefined();
+    expect(features.quietMode).toBe(true);
     expect(features.factFlight).toBe(true);
     expect(features.journey).toBe(true);
     expect(features.whatsapp).toBe(true);

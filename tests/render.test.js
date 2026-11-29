@@ -2,7 +2,6 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App.jsx';
-import GoldenHourSky from '../src/GoldenHourSky.jsx';
 import ResultsPanel from '../src/ResultsPanel.jsx';
 import { STRINGS } from '../src/shared/strings.js';
 
@@ -15,75 +14,75 @@ const fields = {
   scamType: 'collect_request',
 };
 
+function renderApp(phase = 'GREET', lang = 'en', current = null) {
+  const saved = {
+    phase,
+    lang,
+    startedAt: Date.now(),
+    current,
+    fields,
+    warnings: [],
+    redacted: false,
+    payments: [],
+  };
+  vi.stubGlobal('window', {
+    localStorage: {
+      getItem: () => JSON.stringify({ savedAt: Date.now(), value: saved }),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+    },
+    location: { hostname: 'localhost' },
+    matchMedia: () => ({ matches: false }),
+  });
+  return renderToStaticMarkup(React.createElement(App));
+}
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe('server-rendered UI', () => {
-  it('renders the initial screen without browser APIs', () => {
-    const html = renderToStaticMarkup(React.createElement(App));
-    expect(html).toContain(STRINGS.en.appTitle);
-    expect(html).toContain(STRINGS.en.storyPrompt);
-    expect(html).toContain(STRINGS.en.start);
-    expect(html).toContain('class="sky"');
+  it('renders the open screen with the product frame and no input box', () => {
+    const html = renderApp();
+    expect(html).toContain('data-testid="screen-open"');
+    expect(html).toContain(STRINGS.en.headline);
+    expect(html).toContain(STRINGS.en.productFrame);
+    expect(html).toContain(STRINGS.en.frameNote);
+    expect(html).toContain(STRINGS.en.startCase);
+    expect(html).not.toContain('<textarea');
     expect(html).toContain(STRINGS.en.noRecovery);
     expect(html).toContain(STRINGS.en.cannotFreeze);
-    expect(html).not.toContain(STRINGS.en.factFlightNote);
-    expect(html).not.toContain(STRINGS.en.sunWipeNote);
     expect(html).not.toMatch(/guarantee|will recover|refund assured/i);
   });
 
-  it('shows the freeze limit once at the top of the results screen', () => {
-    const saved = {
-      phase: 'RESULTS',
-      startedAt: Date.now(),
-      current: null,
-      fields,
-      warnings: [],
-      redacted: false,
-      payments: [],
-      lang: 'en',
-    };
-    vi.stubGlobal('window', {
-      localStorage: {
-        getItem: () => JSON.stringify({ savedAt: Date.now(), value: saved }),
-        setItem: vi.fn(),
-        removeItem: vi.fn(),
-      },
-      location: { hostname: 'localhost' },
-      isSecureContext: true,
-    });
-    const html = renderToStaticMarkup(React.createElement(App));
+  it('renders all four screen roots in English and Hindi', () => {
+    const ids = { GREET: 'screen-open', ASK: 'screen-tell', CONFIRM: 'screen-check', RESULTS: 'screen-documents' };
+    for (const lang of ['en', 'hi']) {
+      for (const [phase, id] of Object.entries(ids)) {
+        expect(renderApp(phase, lang, phase === 'ASK' ? 'bank' : null)).toContain(`data-testid="${id}"`);
+      }
+    }
+  });
+
+  it('has exactly one question heading on the tell screen', () => {
+    for (const lang of ['en', 'hi']) {
+      const html = renderApp('ASK', lang, 'bank');
+      expect(html.match(/<h1\b/g)).toHaveLength(1);
+      expect(html).toContain(STRINGS[lang].bankQuestion);
+      expect(html).toContain('aria-live="polite"');
+      expect(html).not.toContain('data-testid="screen-open"');
+    }
+  });
+
+  it('has no textarea on check, documents or open screens', () => {
+    for (const phase of ['GREET', 'CONFIRM', 'RESULTS']) {
+      expect(renderApp(phase)).not.toContain('<textarea');
+    }
+  });
+
+  it('shows the freeze limit once at the top of the documents screen', () => {
+    const html = renderApp('RESULTS');
     expect(html).toContain(`<p class="hint">${STRINGS.en.cannotFreeze}</p>`);
     expect(html.match(/We cannot freeze money/g)).toHaveLength(2);
-  });
-
-  it('moves the sun across the three-hour session window', () => {
-    const startedAt = 1000;
-    const cycle = 3 * 60 * 60 * 1000;
-    const start = renderToStaticMarkup(React.createElement(GoldenHourSky, { now: startedAt, startedAt }));
-    const middle = renderToStaticMarkup(React.createElement(GoldenHourSky, {
-      now: startedAt + cycle / 2,
-      startedAt,
-    }));
-    const dusk = renderToStaticMarkup(React.createElement(GoldenHourSky, {
-      now: startedAt + cycle,
-      startedAt,
-    }));
-    expect(start).toContain('translate(20.0 130.0)');
-    expect(middle).toContain('translate(220.0 25.0)');
-    expect(dusk).toContain('translate(420.0 130.0)');
-    expect(dusk).toContain('class="sky-layer sky-dusk" style="opacity:1"');
-  });
-
-  it('fades the sky layers progressively across the session', () => {
-    const startedAt = 1000;
-    const at = (hours, startValue = startedAt) => renderToStaticMarkup(
-      React.createElement(GoldenHourSky, { now: startedAt + hours * 3_600_000, startedAt: startValue }),
-    );
-    expect(at(0)).toContain('class="sky-layer sky-gold" style="opacity:1"');
-    expect(at(1.5)).toContain('class="sky-layer sky-gold" style="opacity:0.5"');
-    expect(at(1.5)).toContain('class="sky-layer sky-dusk" style="opacity:0.5"');
-    expect(at(3)).toContain('class="sky-layer sky-dusk" style="opacity:1"');
-    expect(at(1.5, null)).toContain('class="sky-layer sky-gold" style="opacity:1"');
+    expect(html).toMatch(/class="fineprint" hidden=""/);
   });
 
   it('renders report cards with extra payments and no recovery promises', () => {

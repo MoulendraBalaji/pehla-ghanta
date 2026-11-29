@@ -1,4 +1,6 @@
 // Fixed UI copy. Templates below are hand-written, never AI-generated.
+import { UI_STRINGS } from '../uiStrings.js';
+
 export const STRINGS = {
   en: {
     appTitle: 'Pehla Ghanta',
@@ -399,6 +401,11 @@ export const STRINGS = {
     journeyDone: ' அனைத்து படிகளும் முடிந்தன. ஒப்புதல் எண்ணைப் பாதுகாப்பாக வைக்கவும்.',
   },
 };
+
+// Redesign copy lives in its own module so the frozen shared tables stay simple.
+for (const [lang, extra] of Object.entries(UI_STRINGS)) {
+  STRINGS[lang] = { ...STRINGS[lang], ...extra };
+}
 
 export function t(lang, key) {
   const table = STRINGS[lang] || STRINGS.en;

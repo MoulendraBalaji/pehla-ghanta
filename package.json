@@ -14,11 +14,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "5.3.0",
-    "@fontsource-variable/fraunces": "5.3.0",
-    "@fontsource/noto-sans-devanagari": "5.3.0",
+    "@fontsource/hind": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.3.0",
     "@fontsource/noto-sans-tamil": "5.3.0",
     "@fontsource/noto-sans-telugu": "5.3.0",
+    "@fontsource/teko": "5.3.0",
     "compression": "1.8.2",
     "express": "4.21.2",
     "helmet": "8.3.0",

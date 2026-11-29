@@ -2,7 +2,14 @@
 
 **Repository:** <https://github.com/MoulendraBalaji/pehla-ghanta>
 
-A mobile-first, voice-first web app for someone who has just lost money to an online scam in India. The victim speaks what happened in their own words; the app extracts the facts, asks only for what is missing, reads back a short summary, and produces ready-to-copy texts for 1930, the bank, and the cybercrime portal.
+**Theme: everyday access for all.** UPI made paying easy for everyone. Pehla Ghanta makes recovering from a scam just as easy: speak what happened and get your report ready in minutes.
+
+**First screen headline (en):** “Scammed just now? Act in the first hour.”
+**Hindi:** “अभी ठगे गए? पहला घंटा सबसे ज़रूरी है।”
+
+The app prepares reports; it does not file them, freeze money or promise recovery. The 3-hour clock is a nudge, not a legal deadline.
+
+A mobile-first web app for someone who has just lost money to an online scam in India. The person dictates into a normal text box (Wispr Flow or the keyboard mic key); the app extracts the facts, asks only for what is missing, and produces ready-to-copy texts for 1930, the bank, and the cybercrime portal. The app never opens a microphone or listens on its own.
 
 It is designed for the first hour after a scam, when stress is high, typing is hard, and the person may not know which details matter. The app does not ask for an OTP, PIN, CVV, or full card number, and it never promises that the money will be recovered.
 

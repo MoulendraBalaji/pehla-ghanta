@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import features, { enabledLanguages } from './features.js';
 import { createInitialState, dialogueReducer, isYesPhrase, QUESTION_KEYS } from './shared/dialogue.js';
 import { extractFacts } from './shared/engine.js';
@@ -6,22 +6,20 @@ import { composeAll, composeSummary } from './shared/compose.js';
 import { FIELD_ORDER } from './shared/schema.js';
 import { t } from './shared/strings.js';
 import { loadCase, saveCase, clearCase } from './storage.js';
-import { timeLeft, pad } from './countdown.js';
-import { createRecognition, getRecognitionSupport, speakText } from './speech.js';
+import { clearPrefs, loadQuiet, loadScale, saveQuiet, saveScale, SCALES } from './storagePrefs.js';
+import { speakText } from './speech.js';
+import { getAdvice } from './advice.js';
+import { loadLanguageFont } from './fonts.js';
 import { DEMOS } from './demo.js';
-import { useNow } from './hooks.js';
-import { loadDesignFonts, loadLanguageFont } from './fonts.js';
-import GoldenHourSky from './GoldenHourSky.jsx';
-import GhantaMic from './GhantaMic.jsx';
-import { flyFacts } from './factFlight.js';
-import { withSunWipe } from './viewTransition.js';
-import { playBell } from './bell.js';
-import { track } from './metrics.js';
+import Countdown from './Countdown.jsx';
+import Header from './Header.jsx';
+import Rail from './Rail.jsx';
+import DictationZone from './DictationZone.jsx';
+import ScreenBoundary from './ScreenBoundary.jsx';
 
 const ResultsPanel = lazy(() => import('./ResultsPanel.jsx'));
 const Journey = lazy(() => import('./Journey.jsx'));
 
-const LANG_LABELS = Object.freeze({ en: 'English', hi: 'हिन्दी', te: 'తెలుగు', ta: 'தமிழ்' });
 const WARNING_KEYS = Object.freeze({
   sensitive_removed: 'warningRedacted',
   aadhaar_ignored: 'warningAadhaar',
@@ -33,6 +31,20 @@ const FIELD_LABEL_KEYS = Object.freeze({
   ref: 'fieldRef',
   scammer: 'fieldScammer',
 });
+const BANK_CHIPS = Object.freeze(['PhonePe', 'Google Pay', 'Paytm', 'SBI', 'HDFC', 'ICICI', 'Axis']);
+const TIME_CHIPS = Object.freeze([
+  { id: 'just', labelKey: 'chipJustNow', value: 'just now' },
+  { id: '15', labelKey: 'chip15', value: '15 minutes ago' },
+  { id: '30', labelKey: 'chip30', value: '30 minutes ago' },
+  { id: '60', labelKey: 'chip1Hour', value: '1 hour ago' },
+  { id: 'yesterday', labelKey: 'chipYesterday', value: 'yesterday' },
+]);
+
+function fieldValue(value, lang) {
+  if (value === null || value === undefined || value === '') return t(lang, 'pending');
+  if (typeof value === 'object') return value.label || value.at || t(lang, 'pending');
+  return String(value);
+}
 
 export default function App() {
   const savedRef = useRef(null);
@@ -44,103 +56,93 @@ export default function App() {
   const [lang, setLang] = useState(savedRef.current?.lang || 'en');
   const [input, setInput] = useState('');
   const [notice, setNotice] = useState('');
-  const [interim, setInterim] = useState('');
-  const [words, setWords] = useState([]);
-  const [listening, setListening] = useState(false);
-  const [micEnabled, setMicEnabled] = useState(true);
-  const [whisper, setWhisper] = useState(Boolean(savedRef.current?.whisper));
   const [demoBusy, setDemoBusy] = useState(false);
   const [demoText, setDemoText] = useState('');
   const [storageOk, setStorageOk] = useState(true);
   const [paymentAsked, setPaymentAsked] = useState(false);
   const [paymentDeclined, setPaymentDeclined] = useState(false);
   const [paymentInput, setPaymentInput] = useState('');
-  const [rippleKey, setRippleKey] = useState(0);
   const [ack, setAck] = useState(savedRef.current?.ack || '');
-  const [countdownSr, setCountdownSr] = useState('');
-  const srMinuteRef = useRef(null);
+  const [scale, setScale] = useState(loadScale);
+  const [quiet, setQuiet] = useState(() => {
+    const saved = savedRef.current;
+    if (saved && typeof saved.whisper === 'boolean') return saved.whisper; // legacy key
+    if (typeof saved?.quiet === 'boolean') return saved.quiet;
+    return Boolean(loadQuiet());
+  });
+  const [reading, setReading] = useState(false);
 
-  const recognitionRef = useRef(null);
   const submitRef = useRef(() => {});
   const inputRef = useRef(null);
+  const headingRef = useRef(null);
   const summaryRef = useRef(null);
   const demoTimer = useRef(null);
   const phaseRef = useRef(state.phase);
   const currentRef = useRef(state.current);
-  const manualStopRef = useRef(false);
-  const loopRef = useRef(false);
-  const listeningRef = useRef(false);
-  const speakStopRef = useRef(() => {});
-  const storyDoneRef = useRef(false);
-  const now = useNow(1000);
-  const skyNow = useNow(30_000);
-  const support = useMemo(() => getRecognitionSupport(), []);
-
-  const setListeningState = useCallback((value) => {
-    listeningRef.current = Boolean(value);
-    setListening(Boolean(value));
-  }, []);
-
-  const showResults = useCallback(() => {
-    withSunWipe(() => {
-      dispatch({ type: 'RESULTS' });
-      playBell();
-      track('results');
-    });
-  }, []);
-
-  const startListening = useCallback(() => {
-    if (typeof window === 'undefined') return;
-    window.setTimeout(() => {
-      if (recognitionRef.current && !listeningRef.current && loopRef.current && !whisper) {
-        setListeningState(recognitionRef.current.start());
-      }
-    }, 250);
-  }, [whisper, setListeningState]);
+  const stopRead = useRef(() => {});
 
   useEffect(() => {
-    const ok = saveCase({ ...state, lang, whisper, ack });
+    const ok = saveCase({ ...state, lang, quiet, ack });
     setStorageOk(ok);
-  }, [state, lang, whisper, ack]);
-
-  useEffect(() => {
-    if (!support.supported) {
-      setMicEnabled(false);
-      track('mic_fallback');
-      setNotice(t(lang, support.reason === 'insecure' ? 'micInsecure' : 'micUnsupported'));
-    }
-  }, [support.supported, support.reason, lang]);
-
-  useEffect(() => {
-    if (features.design) loadDesignFonts().catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    if (lang === 'te' && features.telugu) loadLanguageFont('te').catch(() => {});
-    if (lang === 'ta' && features.tamil) loadLanguageFont('ta').catch(() => {});
-  }, [lang]);
+  }, [state, lang, quiet, ack]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
 
   useEffect(() => {
-    if (features.factFlight && state.phase === 'CONFIRM') {
-      if (!inputRef.current || !summaryRef.current) return;
-      flyFacts(state.fields, inputRef.current, summaryRef.current);
-      track('fact_flight');
-    }
+    document.documentElement.dataset.scale = String(scale);
+  }, [scale]);
+
+  useEffect(() => {
+    if (lang === 'te') loadLanguageFont('te').catch(() => {});
+    if (lang === 'ta') loadLanguageFont('ta').catch(() => {});
+  }, [lang]);
+
+  useEffect(() => {
+    phaseRef.current = state.phase;
+    currentRef.current = state.current;
+  }, [state.phase, state.current]);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => headingRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
   }, [state.phase]);
+
+  useEffect(() => () => {
+    window.clearInterval(demoTimer.current);
+    stopRead.current();
+  }, []);
+
+  const cycleScale = useCallback(() => {
+    setScale((current) => {
+      const index = SCALES.indexOf(String(current));
+      const next = SCALES[(index + 1) % SCALES.length];
+      saveScale(next);
+      return next;
+    });
+  }, []);
+
+  const toggleQuiet = useCallback(() => {
+    setQuiet((current) => {
+      const next = !current;
+      saveQuiet(next);
+      if (next) {
+        stopRead.current();
+        setReading(false);
+      }
+      return next;
+    });
+  }, []);
 
   const handleSubmit = useCallback((raw, options = {}) => {
     const text = String(raw || '').trim();
     if (!text && !options.skip) return;
-    storyDoneRef.current = true;
+    stopRead.current();
+    setReading(false);
     if (state.phase === 'CONFIRM' && isYesPhrase(text)) {
-      showResults();
+      dispatch({ type: 'RESULTS' });
       setInput('');
-      setInterim('');
-      track(options.fromMic ? 'story_mic' : options.fromDemo ? 'story_demo' : 'story');
       return;
     }
     const at = new Date();
@@ -155,8 +157,6 @@ export default function App() {
       warnings = extraction.warnings;
       redacted = extraction.redacted;
       safeText = extraction.safeText || text;
-      setWords((previous) => [...previous, ...safeText.split(/\s+/).filter(Boolean)].slice(-40));
-      if (options.fromMic && whisper && typeof navigator.vibrate === 'function') navigator.vibrate(35);
     }
     if (state.phase === 'GREET' && !options.skip) {
       dispatch({ type: 'GREET', startedAt: at.getTime() });
@@ -172,107 +172,15 @@ export default function App() {
       field: options.field || (phaseRef.current === 'ASK' ? currentRef.current : undefined),
     });
     setInput('');
-    setInterim('');
-    track(options.fromMic ? 'story_mic' : options.fromDemo ? 'story_demo' : options.skip ? 'skip' : 'story');
-  }, [state.phase, whisper, showResults]);
+  }, [state.phase]);
 
   useEffect(() => {
     submitRef.current = handleSubmit;
   }, [handleSubmit]);
 
-  useEffect(() => {
-    phaseRef.current = state.phase;
-    currentRef.current = state.current;
-    if (state.phase === 'RESULTS') {
-      manualStopRef.current = true;
-      recognitionRef.current?.stop();
-      setListeningState(false);
-    }
-  }, [state.phase, state.current, setListeningState]);
-
-  useEffect(() => {
-    if (!support.supported || !micEnabled) {
-      recognitionRef.current = null;
-      return undefined;
-    }
-    const recognition = createRecognition({
-      lang: lang === 'hi' ? 'hi-IN' : 'en-IN',
-      whisper: features.whisperMode && whisper,
-      onInterim: (partial) => {
-        setInterim(partial);
-        setRippleKey((value) => value + 1);
-      },
-      onFinal: (finalText) => {
-        setRippleKey((value) => value + 1);
-        submitRef.current(finalText, {
-          fromMic: true,
-          field: phaseRef.current === 'ASK' ? currentRef.current : undefined,
-        });
-      },
-      onError: (error) => {
-        setListeningState(false);
-        if (!/no-speech|aborted/i.test(error)) loopRef.current = false;
-        if (/not-allowed|service-not-allowed|denied/i.test(error)) {
-          manualStopRef.current = true;
-          setMicEnabled(false);
-          track('mic_fallback');
-          setNotice(t(lang, 'micDenied'));
-        } else if (!/no-speech|aborted/i.test(error)) {
-          setNotice(t(lang, 'micUnsupported'));
-        }
-      },
-      onEnd: () => {
-        setListeningState(false);
-      },
-    });
-    recognitionRef.current = recognition;
-    return () => recognition?.stop();
-  }, [support.supported, micEnabled, lang, whisper, setListeningState]);
-
-  useEffect(() => {
-    if (!features.voiceLoop || !loopRef.current || whisper || !support.supported || !micEnabled || !storyDoneRef.current) {
-      return undefined;
-    }
-    let text = '';
-    if (state.phase === 'ASK' && state.current) {
-      text = t(lang, QUESTION_KEYS[state.current]);
-    } else if (state.phase === 'CONFIRM') {
-      text = `${composeSummary(state.fields, lang, state.payments)} ${t(lang, 'sayYes')}`;
-    } else {
-      return undefined;
-    }
-    const stop = speakText(text, lang, startListening, startListening);
-    speakStopRef.current = stop;
-    return () => {
-      stop();
-      speakStopRef.current = () => {};
-    };
-  }, [state.phase, state.current, lang, whisper, support.supported, micEnabled, startListening]);
-
-  useEffect(() => () => window.clearInterval(demoTimer.current), []);
-
-  const toggleMic = () => {
-    speakStopRef.current();
-    if (!recognitionRef.current) {
-      setNotice(t(lang, 'micUnsupported'));
-      return;
-    }
-    if (listeningRef.current) {
-      manualStopRef.current = true;
-      loopRef.current = false;
-      recognitionRef.current.stop();
-      setListeningState(false);
-    } else {
-      manualStopRef.current = false;
-      loopRef.current = features.voiceLoop && !whisper;
-      setListeningState(recognitionRef.current.start());
-    }
-  };
-
   const runDemo = (demo) => {
     if (demoBusy) return;
     window.clearInterval(demoTimer.current);
-    track('demo');
     setLang(demo.lang);
     setDemoBusy(true);
     setDemoText('');
@@ -300,65 +208,74 @@ export default function App() {
   };
 
   const clearEverything = () => {
-    loopRef.current = false;
-    speakStopRef.current();
-    storyDoneRef.current = false;
+    stopRead.current();
+    setReading(false);
     clearCase();
+    clearPrefs();
     dispatch({ type: 'RESET' });
     setInput('');
-    setWords([]);
     setNotice('');
     setPaymentAsked(false);
     setPaymentDeclined(false);
     setPaymentInput('');
     setAck('');
     setLang('en');
+    setScale('100');
+    setQuiet(false);
   };
-
-  const remaining = timeLeft(state.startedAt, now);
-
-  useEffect(() => {
-    if (state.phase === 'GREET' || !state.startedAt) {
-      srMinuteRef.current = null;
-      setCountdownSr('');
-      return;
-    }
-    const minutes = remaining.expired ? 0 : remaining.minutes;
-    const milestone = remaining.expired || minutes % 10 === 0 || minutes === 5 || minutes === 1;
-    if (!milestone || srMinuteRef.current === minutes) return;
-    srMinuteRef.current = minutes;
-    setCountdownSr(t(lang, 'countdownSr').replace('{minutes}', String(minutes)));
-  }, [remaining.expired, remaining.minutes, state.phase, state.startedAt, lang]);
 
   const totalPayments = state.payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
   const summary = composeSummary(state.fields, lang, state.payments);
-  const question = state.phase === 'ASK' && state.current
+  const headingText = state.phase === 'ASK' && state.current
     ? t(lang, QUESTION_KEYS[state.current])
-    : t(lang, 'storyPrompt');
+    : state.phase === 'GREET'
+      ? t(lang, 'headline')
+      : state.phase === 'CONFIRM'
+        ? t(lang, 'caseSlip')
+        : t(lang, 'documentsTitle');
 
-  const countdownLevel = remaining.expired || remaining.totalMs < 30 * 60_000
-    ? 'brick'
-    : remaining.totalMs < 60 * 60_000 ? 'amber' : 'ink';
+  const readAloud = () => {
+    if (quiet || !features.quietMode) return;
+    stopRead.current();
+    if (reading) {
+      setReading(false);
+      return;
+    }
+    stopRead.current = speakText(headingText, lang, () => setNotice(t(lang, 'noVoice')), () => setReading(false));
+    setReading(true);
+  };
 
-  const countdownBlock = state.phase !== 'GREET' && (
-    <>
-      <section className="countdown" role="timer" aria-live="off" data-level={countdownLevel}>
-        <span className="countdown-label">{t(lang, 'firstHour')}</span>
-        {remaining.expired ? (
-          <strong className="countdown-done">{t(lang, 'countdownDone')}</strong>
-        ) : (
-          <span className="countdown-digits">
-            <span className="digit">{pad(remaining.hours)}</span>
-            <span className="colon">:</span>
-            <span className="digit">{pad(remaining.minutes)}</span>
-            <span className="colon">:</span>
-            <span className="digit">{pad(remaining.seconds)}</span>
-          </span>
-        )}
-      </section>
-      <p className="sr-only" aria-live="polite" aria-atomic="true">{countdownSr}</p>
-    </>
-  );
+  const quickChips = state.current === 'bank'
+    ? [
+        ...BANK_CHIPS.map((name) => ({ id: name, label: name, value: name, submit: false })),
+        { id: 'other', label: t(lang, 'chipOtherBank'), value: 'other bank', submit: false },
+      ]
+    : state.current === 'when'
+      ? TIME_CHIPS.map((chip) => ({ id: chip.id, label: t(lang, chip.labelKey), value: chip.value, submit: true }))
+      : state.current === 'ref' || state.current === 'scammer'
+        ? [{ id: 'dontknow', label: t(lang, 'dontKnow'), value: '', submit: 'skip' }]
+        : [];
+
+  const onChip = (chip) => {
+    if (chip.submit === 'skip') {
+      handleSubmit('', { skip: true });
+      return;
+    }
+    if (chip.submit) {
+      handleSubmit(chip.value, { field: state.current });
+      return;
+    }
+    setInput(chip.value);
+    window.requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  const advice = getAdvice(state.fields.scamType, lang);
+  const screenTestId = {
+    GREET: 'screen-open',
+    ASK: 'screen-tell',
+    CONFIRM: 'screen-check',
+    RESULTS: 'screen-documents',
+  }[state.phase];
 
   const notices = (
     <>
@@ -366,236 +283,198 @@ export default function App() {
       {state.warnings.map((code) => (
         <p className="warning" role="status" key={code}>{t(lang, WARNING_KEYS[code] || code)}</p>
       ))}
-      <p className="fineprint">{t(lang, 'sensitiveNote')}</p>
-    </>
-  );
-
-  const resultsBlock = state.phase === 'RESULTS' && (
-    <>
-      <p className="hint">{t(lang, 'cannotFreeze')}</p>
-      <button type="button" className="secondary back" onClick={() => dispatch({ type: 'CONFIRM' })}>
-        {t(lang, 'edit')}
-      </button>
-      <Suspense fallback={<p className="notice">{t(lang, 'results')}…</p>}>
-        <ResultsPanel
-          fields={state.fields}
-          lang={lang}
-          payments={state.payments}
-          silent={features.whisperMode && whisper}
-          stamp={features.design}
-          share={features.whatsapp}
-        />
-        {features.journey && (
-          <Journey
-            lang={lang}
-            fields={state.fields}
-            texts={composeAll(state.fields, lang, state.payments)}
-            ack={ack}
-            savedAck={savedRef.current?.ack || ''}
-            onAck={setAck}
-          />
-        )}
-      </Suspense>
     </>
   );
 
   return (
-    <div className={features.design ? 'shell design-on' : 'shell'}>
-      {features.design && <GoldenHourSky now={skyNow} startedAt={state.phase === 'GREET' ? null : state.startedAt} />}
-      <header className="topbar">
-        <div>
-          <p className="eyebrow">{t(lang, 'tagline')}</p>
-          <h1>{t(lang, 'appTitle')}</h1>
-        </div>
-        <div className="chips" aria-label={t(lang, 'langLabel')}>
-          {enabledLanguages.map((code) => (
-            <button
-              key={code}
-              type="button"
-              className={code === lang ? 'chip active' : 'chip'}
-              onClick={() => withSunWipe(() => setLang(code))}
-            >
-              {LANG_LABELS[code]}
-            </button>
-          ))}
-        </div>
-      </header>
+    <div className="shell">
+      <Header
+        lang={lang}
+        setLang={setLang}
+        scale={scale}
+        cycleScale={cycleScale}
+        quiet={quiet}
+        toggleQuiet={toggleQuiet}
+      />
 
-      {state.phase === 'RESULTS' ? (
-        <>
-          {resultsBlock}
-          {countdownBlock}
-          {notices}
-        </>
-      ) : (
-        <>
-          {countdownBlock}
-          {notices}
-        </>
-      )}
+      {state.phase !== 'GREET' && <Countdown startedAt={state.startedAt} lang={lang} />}
+      {state.phase !== 'GREET' && <Rail fields={state.fields} current={state.current} lang={lang} />}
+      {notices}
 
-      {state.phase === 'GREET' && (
-        <section className="card welcome">
-          <h2>{t(lang, 'storyPrompt')}</h2>
-          <button type="button" className="primary" onClick={() => {
-            dispatch({ type: 'GREET', startedAt: Date.now() });
-            loopRef.current = features.voiceLoop && !whisper && micEnabled && support.supported;
-            if (loopRef.current) {
-              const listen = startListening;
-              speakStopRef.current = speakText(t(lang, 'storyPrompt'), lang, listen, listen);
-            }
-            track('greet');
-          }}>
-            {t(lang, 'start')}
-          </button>
-          <div className="demo-row">
-            <span>{t(lang, 'demo')}</span>
-            {DEMOS.map((demo) => (
-              <button key={demo.id} type="button" className="chip" onClick={() => runDemo(demo)} disabled={demoBusy}>
-                {t(lang, demo.labelKey)}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {state.phase === 'ASK' && (
-      <section className="card input-card" ref={inputRef}>
-        <div className="question-announce" aria-live="polite" aria-atomic="true">
-          <h2>{question}</h2>
-        </div>
-        {features.whisperMode && (
-          <div className="whisper-row">
-            <button
-              type="button"
-              className={whisper ? 'chip active' : 'chip'}
-              onClick={() => setWhisper((value) => !value)}
-            >
-              {t(lang, 'whisperMode')}
-            </button>
-            <small>{t(lang, 'whisperNote')}</small>
-          </div>
-        )}
-        <textarea
-          value={demoText || input}
-          onChange={(event) => {
-            setDemoText('');
-            setInput(event.target.value);
-          }}
-          rows={3}
-          placeholder={t(lang, 'textPlaceholder')}
-          aria-label={question}
-        />
-        {interim && <p className="interim">{interim}</p>}
-        {words.length > 0 && (
-          <p className="word-rise" aria-label={`${words.length} words`}>
-            {words.slice(-40).map((word, index) => (
-              <span key={`${word}-${index}`} style={{ animationDelay: `${Math.min(index, 40) * 20}ms` }}>
-                {word}{' '}
-              </span>
-            ))}
-          </p>
-        )}
-        <div className="mic-stage">
-          <GhantaMic
-            label={t(lang, listening ? 'micStop' : 'micStart')}
-            listening={listening}
-            disabled={!micEnabled}
-            onClick={toggleMic}
-            rippleKey={rippleKey}
-          />
-        </div>
-        <div className="actions mic-actions">
-          <button type="button" className="secondary" onClick={() => handleSubmit(input)} disabled={!input.trim()}>
-            {t(lang, 'send')}
-          </button>
-          <button type="button" className="secondary" onClick={() => handleSubmit('', { skip: true })}>
-            {t(lang, 'skip')}
-          </button>
-        </div>
-        <span className="hint">{t(lang, 'scamTypeNote')}</span>
-      </section>
-      )}
-
-      {state.phase === 'CONFIRM' && (
-        <section className="card confirm">
-          <h2>{t(lang, 'summaryTitle')}</h2>
-          <p className="summary" ref={summaryRef}>{summary}</p>
-          <div className="edit-row">
-            {FIELD_ORDER.map((field) => (
-              <button key={field} type="button" className="chip" onClick={() => dispatch({ type: 'ASK', field })}>
-                {t(lang, 'edit')}: {t(lang, FIELD_LABEL_KEYS[field])}
-              </button>
-            ))}
-          </div>
-          {features.multiPayment && (
-            <div className="multi-payment">
-              <p>{t(lang, 'morePayments')}</p>
-              {!paymentAsked && !paymentDeclined && (
-                <div className="actions">
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => {
-                      setPaymentAsked(true);
-                      setPaymentDeclined(false);
-                    }}
-                  >
-                    {t(lang, 'yes')}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => {
-                      setPaymentAsked(false);
-                      setPaymentDeclined(true);
-                    }}
-                  >
-                    {t(lang, 'no')}
-                  </button>
-                </div>
-              )}
-              {!paymentAsked && paymentDeclined && (
-                <p className="payment-declined">
-                  {t(lang, 'noMorePayments')}{' '}
-                  <button type="button" className="link" onClick={() => setPaymentDeclined(false)}>
-                    {t(lang, 'change')}
-                  </button>
-                </p>
-              )}
-              {paymentAsked && state.payments.length < 10 ? (
-                <div className="actions">
-                  <input
-                    value={paymentInput}
-                    onChange={(event) => setPaymentInput(event.target.value)}
-                    placeholder={t(lang, 'amountQuestion')}
-                    aria-label={t(lang, 'amountQuestion')}
-                    inputMode="numeric"
-                    enterKeyHint="done"
-                  />
-                  <button type="button" className="secondary" onClick={addPayment}>{t(lang, 'addPayment')}</button>
-                </div>
-              ) : (
-                <p>{t(lang, 'maxPayments')}</p>
-              )}
-              {state.payments.length > 0 && (
-                <>
-                  <ul className="payment-list">
-                    {state.payments.map((payment) => (
-                      <li key={payment.id}>₹{Number(payment.amount).toLocaleString('en-IN')}</li>
-                    ))}
-                  </ul>
-                  <p>{t(lang, 'paymentTotal')}: ₹{totalPayments.toLocaleString('en-IN')}</p>
-                </>
+      <div className="screen-wrap" key={state.phase}>
+        <ScreenBoundary
+          message={t(lang, 'bugNote')}
+          resetLabel={t(lang, 'startCase')}
+          onReset={clearEverything}
+        >
+          <main className="screen" data-testid={screenTestId}>
+            <div className="heading-row">
+              <h1 ref={headingRef} tabIndex={-1} className={state.phase === 'ASK' ? 'question' : 'screen-title'}>
+                {state.phase === 'ASK' && (
+                  <span aria-live="polite" aria-atomic="true">{headingText}</span>
+                )}
+                {state.phase !== 'ASK' && headingText}
+              </h1>
+              {!quiet && features.quietMode && (
+                <button type="button" className="icon-button speaker" onClick={readAloud} aria-label={t(lang, 'readQuestion')}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
+                    <path d="M4 9v6h4l5 4V5L8 9H4Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                    <path d="M16 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
+                </button>
               )}
             </div>
-          )}
-          <button type="button" className="primary" onClick={showResults}>
-            {t(lang, 'seeResults')}
-          </button>
-          {features.voiceLoop && <p className="hint">{t(lang, 'sayYes')}</p>}
-        </section>
-      )}
+
+            {state.phase === 'GREET' && (
+              <div className="stack">
+                <p className="lead">{t(lang, 'productFrame')}</p>
+                <p className="fineprint">{t(lang, 'frameNote')}</p>
+                <button type="button" className="primary" onClick={() => {
+                  dispatch({ type: 'GREET', startedAt: Date.now() });
+                }}>
+                  {t(lang, 'startCase')}
+                </button>
+                <div className="demo-row">
+                  <span>{t(lang, 'demo')}</span>
+                  {DEMOS.map((demo) => (
+                    <button key={demo.id} type="button" className="chip" onClick={() => runDemo(demo)} disabled={demoBusy}>
+                      {t(lang, demo.labelKey)}
+                    </button>
+                  ))}
+                </div>
+                <section className="how" aria-labelledby="how-title">
+                  <h2 id="how-title">{t(lang, 'howItWorks')}</h2>
+                  <ol className="how-list">
+                    <li><span>1</span>{t(lang, 'stepSpeak')}</li>
+                    <li><span>2</span>{t(lang, 'stepCheck')}</li>
+                    <li><span>3</span>{t(lang, 'stepCopy')}</li>
+                  </ol>
+                </section>
+              </div>
+            )}
+
+            {state.phase === 'ASK' && (
+              <div className="stack">
+                <DictationZone
+                  lang={lang}
+                  value={demoText || input}
+                  onChange={(value) => { setDemoText(''); setInput(value); }}
+                  onSubmit={() => handleSubmit(demoText || input)}
+                  onSkip={() => handleSubmit('', { skip: true })}
+                  inputRef={inputRef}
+                  chips={quickChips}
+                  disabled={demoBusy}
+                />
+                <p className="fineprint">{t(lang, 'scamTypeNote')}</p>
+              </div>
+            )}
+
+            {state.phase === 'CONFIRM' && (
+              <div className="stack">
+                <section className="card slip" aria-label={t(lang, 'caseSlip')}>
+                  <p className="summary" ref={summaryRef}>{summary}</p>
+                  <ul className="slip-rows">
+                    {FIELD_ORDER.map((field) => (
+                      <li key={field}>
+                        <button type="button" className="slip-row" onClick={() => dispatch({ type: 'ASK', field })}>
+                          <span className="slip-label">{t(lang, FIELD_LABEL_KEYS[field])}</span>
+                          <span className="slip-value">{fieldValue(state.fields[field], lang)}</span>
+                          <span className="slip-edit">{t(lang, 'tapToEdit')}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+
+                {features.multiPayment && (
+                  <section className="card">
+                    <p>{t(lang, 'morePayments')}</p>
+                    {!paymentAsked && !paymentDeclined && (
+                      <div className="actions">
+                        <button type="button" className="secondary" onClick={() => { setPaymentAsked(true); setPaymentDeclined(false); }}>
+                          {t(lang, 'yes')}
+                        </button>
+                        <button type="button" className="secondary" onClick={() => { setPaymentAsked(false); setPaymentDeclined(true); }}>
+                          {t(lang, 'no')}
+                        </button>
+                      </div>
+                    )}
+                    {!paymentAsked && paymentDeclined && (
+                      <p className="payment-declined">
+                        {t(lang, 'noMorePayments')}{' '}
+                        <button type="button" className="link" onClick={() => setPaymentDeclined(false)}>{t(lang, 'change')}</button>
+                      </p>
+                    )}
+                    {paymentAsked && state.payments.length < 10 ? (
+                      <div className="actions">
+                        <input
+                          value={paymentInput}
+                          onChange={(event) => setPaymentInput(event.target.value)}
+                          placeholder={t(lang, 'amountQuestion')}
+                          aria-label={t(lang, 'amountQuestion')}
+                          inputMode="numeric"
+                          enterKeyHint="done"
+                        />
+                        <button type="button" className="secondary" onClick={addPayment}>{t(lang, 'addPayment')}</button>
+                      </div>
+                    ) : <p>{t(lang, 'maxPayments')}</p>}
+                    {state.payments.length > 0 && (
+                      <>
+                        <ul className="payment-list">
+                          {state.payments.map((payment) => <li key={payment.id}>₹{Number(payment.amount).toLocaleString('en-IN')}</li>)}
+                        </ul>
+                        <p>{t(lang, 'paymentTotal')}: ₹{totalPayments.toLocaleString('en-IN')}</p>
+                      </>
+                    )}
+                  </section>
+                )}
+
+                <section className="card reality" aria-label={t(lang, 'stopNow')}>
+                  <h2>{t(lang, 'stopNow')}</h2>
+                  <p>{advice.sentence}</p>
+                  <p>{advice.firstAction}</p>
+                </section>
+
+                <button type="button" className="primary" onClick={() => dispatch({ type: 'RESULTS' })}>
+                  {t(lang, 'makeDocuments')}
+                </button>
+              </div>
+            )}
+
+            {state.phase === 'RESULTS' && (
+              <div className="stack">
+                <p className="hint">{t(lang, 'cannotFreeze')}</p>
+                <section className="card reality" aria-label={t(lang, 'stopNow')}>
+                  <h2>{t(lang, 'stopNow')}</h2>
+                  <p>{advice.sentence}</p>
+                </section>
+                <Suspense fallback={<p className="notice">{t(lang, 'results')}…</p>}>
+                  <ResultsPanel
+                    fields={state.fields}
+                    lang={lang}
+                    payments={state.payments}
+                    silent={quiet}
+                    share={features.whatsapp}
+                  />
+                  <section className="timeline-section" aria-labelledby="timeline-title">
+                    <h2 id="timeline-title">{t(lang, 'doThisNow')}</h2>
+                    {features.journey && (
+                      <Journey
+                        lang={lang}
+                        fields={state.fields}
+                        texts={composeAll(state.fields, lang, state.payments)}
+                        ack={ack}
+                        savedAck={savedRef.current?.ack || ''}
+                        onAck={setAck}
+                      />
+                    )}
+                  </section>
+                </Suspense>
+              </div>
+            )}
+          </main>
+        </ScreenBoundary>
+      </div>
 
       <footer className="footer">
         <button type="button" className="link" onClick={clearEverything}>{t(lang, 'clearAll')}</button>
@@ -603,7 +482,6 @@ export default function App() {
         <p className="fineprint">{t(lang, 'noRecovery')}</p>
         <p className="fineprint" hidden={state.phase === 'RESULTS'}>{t(lang, 'cannotFreeze')}</p>
         {features.llm && <p className="fineprint">{t(lang, 'llmNote')}</p>}
-        {features.metrics && <p className="fineprint">{t(lang, 'metricsOn')}</p>}
       </footer>
 
       <a className="call-bar" href="tel:1930" aria-label={t(lang, 'call1930Bar')}>

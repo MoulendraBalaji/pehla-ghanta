@@ -22,6 +22,11 @@ describe('LLM patch guard', () => {
     expect(next.ref).toBeNull();
   });
 
+  it('rejects a fragment of a longer transcript number', () => {
+    const next = mergeLlmPatch(empty, { ref: '1234' }, transcript);
+    expect(next.ref).toBeNull();
+  });
+
   it('never fills a numeric field', () => {
     const next = mergeLlmPatch(empty, { bank: 'HDFC Bank' }, transcript);
     expect(next.amount).toBeNull();

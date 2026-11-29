@@ -22,6 +22,9 @@ const hits = new Map();
 function apiGuard(req, res, next) {
   if (!req.path.startsWith('/api/')) return next();
 
+  // Case text must never be stored by shared caches or intermediaries.
+  res.set('Cache-Control', 'no-store');
+
   const now = Date.now();
   const key = req.ip || 'unknown';
   let entry = hits.get(key);
@@ -60,7 +63,7 @@ function fallbackHtml() {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pehla Ghanta</title></head><body>
-<div id="root" data-testid="app-root"><main style="font:16px system-ui;padding:24px;background:#FBF6EE;color:#1B2340">
+<div id="root" data-testid="app-root"><main style="font:16px system-ui;padding:24px;background:#FBFAF7;color:#14171A;border-top:4px solid #B3261E">
 <h1>Pehla Ghanta</h1><p>The app is starting. Please refresh in a moment.</p></main></div>
 </body></html>`;
 }
@@ -86,6 +89,7 @@ export function createApp() {
           fontSrc: ["'self'", 'data:'],
           mediaSrc: ["'self'", 'blob:'],
           connectSrc: ["'self'"],
+          formAction: ["'none'"],
         },
       },
     }),

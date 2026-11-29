@@ -4,6 +4,7 @@ const DEFAULT_MODEL = 'gemini-2.0-flash';
 const ENDPOINT_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const PROMPT = 'Reply with exactly: OK';
 const MAX_TEXT_LENGTH = 80;
+const EXPECTED_REPLY = /^ok[.!]?$/i;
 
 function currentModel() {
   return process.env.GEMINI_MODEL || DEFAULT_MODEL;
@@ -12,6 +13,20 @@ function currentModel() {
 function shortText(value) {
   if (typeof value !== 'string') return '';
   return value.trim().slice(0, MAX_TEXT_LENGTH);
+}
+
+// Pure so the response shape can be tested without a key or network. The model's
+// own words are never returned to callers — only a boolean and a stable reason.
+export function interpretProbe(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  const text = shortText(
+    Array.isArray(parts)
+      ? parts.map((part) => (typeof part?.text === 'string' ? part.text : '')).join('')
+      : '',
+  );
+  if (!text) return { ok: false, reason: 'empty_response' };
+  if (!EXPECTED_REPLY.test(text)) return { ok: false, reason: 'unexpected_response' };
+  return { ok: true };
 }
 
 export async function checkGemini() {
@@ -45,16 +60,7 @@ export async function checkGemini() {
       return { ok: false, configured: true, reason: 'invalid_response', status: response.status };
     }
 
-    const parts = data?.candidates?.[0]?.content?.parts;
-    const text = shortText(
-      Array.isArray(parts)
-        ? parts.map((part) => (typeof part?.text === 'string' ? part.text : '')).join('')
-        : '',
-    );
-    if (!text) {
-      return { ok: false, configured: true, reason: 'empty_response', status: response.status };
-    }
-    return { ok: true, configured: true, text };
+    return { configured: true, ...interpretProbe(data) };
   } catch (error) {
     const reason = error?.name === 'AbortError' ? 'timeout' : 'request_failed';
     return { ok: false, configured: true, reason };
@@ -63,18 +69,20 @@ export async function checkGemini() {
   }
 }
 
+export function probeStatus(result) {
+  const status = {
+    configured: result.configured,
+    ok: result.ok,
+  };
+  if (!result.ok && result.reason) status.reason = result.reason;
+  if (!result.ok && typeof result.status === 'number') status.status = result.status;
+  if (result.configured) status.model = currentModel();
+  return status;
+}
+
 export function registerGeminiPing(app) {
   app.get('/api/gemini-status', async (_req, res) => {
-    const result = await checkGemini();
-    const status = {
-      configured: result.configured,
-      ok: result.ok,
-    };
-    if (!result.ok && result.reason) status.reason = result.reason;
-    if (!result.ok && typeof result.status === 'number') status.status = result.status;
-    if (result.configured) status.model = currentModel();
-    if (result.ok && result.text) status.text = result.text;
-    return res.json(status);
+    return res.json(probeStatus(await checkGemini()));
   });
 }
 

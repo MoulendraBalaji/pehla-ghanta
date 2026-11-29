@@ -9,6 +9,8 @@ const server = app.listen(port, '0.0.0.0', () => {
 function shutdown(signal) {
   console.log(`Received ${signal}, shutting down.`);
   server.close(() => process.exit(0));
+  // Drop idle keep-alives so shutdown completes promptly; in-flight work may finish.
+  server.closeIdleConnections?.();
   const force = setTimeout(() => process.exit(1), 5000);
   force.unref?.();
 }

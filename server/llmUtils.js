@@ -20,14 +20,16 @@ function digitRuns(value) {
 export function mergeLlmPatch(fields, patch, transcript) {
   const parsed = llmPatchSchema.safeParse(patch);
   if (!parsed.success) return fields;
-  const source = normalize(transcript);
+  const sourceRuns = new Set(digitRuns(normalize(transcript)));
   const next = { ...fields };
 
   for (const [key, value] of Object.entries(parsed.data)) {
     if (value === null || value === undefined || value === '') continue;
     if (NUMERIC_OR_STRUCTURED.has(key)) continue;
     if (next[key] !== null && next[key] !== undefined && next[key] !== '') continue;
-    if (digitRuns(value).some((run) => !source.includes(run))) continue;
+    // A proposed digit run must match a whole run in the transcript, not a
+    // substring of a longer number the speaker never quoted in full.
+    if (digitRuns(value).some((run) => !sourceRuns.has(run))) continue;
     next[key] = value;
   }
   return next;

@@ -446,10 +446,7 @@ export default function App() {
               </h1>
               {!quiet && features.quietMode && (
                 <button type="button" className="icon-button speaker" onClick={readAloud} aria-label={t(lang, 'readQuestion')}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
-                    <path d="M4 9v6h4l5 4V5L8 9H4Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-                    <path d="M16 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                  </svg>
+                  {t(lang, 'readAloud')}
                 </button>
               )}
             </div>
@@ -632,15 +629,7 @@ export default function App() {
       </footer>
 
       <a className="call-bar" href="tel:1930" aria-label={t(lang, 'call1930Bar')}>
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-          <path
-            d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5Z"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <span className="call-numeral" aria-hidden="true">1930</span>
         <span>{t(lang, 'call1930Bar')}</span>
       </a>
     </div>

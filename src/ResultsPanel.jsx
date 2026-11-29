@@ -4,7 +4,7 @@ import { t } from './shared/strings.js';
 import { copyText, speakText } from './speech.js';
 import { gentleBuzz, playConfirmationSound } from './feedback.js';
 
-function Card({ title, text, lang, silent, sound = false, stamp }) {
+function Receipt({ title, text, lang, silent, sound = false, stamp }) {
   const [copied, setCopied] = useState('');
   const [toast, setToast] = useState('');
   const [reading, setReading] = useState(false);
@@ -112,9 +112,9 @@ export default function ResultsPanel({ fields, lang = 'en', payments = [], silen
           <p className="share-note">{t(lang, 'shareOnlyScript')}</p>
         </>
       )}
-      <Card title={t(lang, 'callTitle')} text={texts.call1930} lang={lang} silent={silent} sound={sound} stamp={stamp} />
-      <Card title={t(lang, 'bankTitle')} text={texts.bankFreeze} lang={lang} silent={silent} sound={sound} stamp={stamp} />
-      <Card title={t(lang, 'portalTitle')} text={texts.portalComplaint} lang={lang} silent={silent} sound={sound} stamp={stamp} />
+      <Receipt title={t(lang, 'callTitle')} text={texts.call1930} lang={lang} silent={silent} sound={sound} stamp={stamp} />
+      <Receipt title={t(lang, 'bankTitle')} text={texts.bankFreeze} lang={lang} silent={silent} sound={sound} stamp={stamp} />
+      <Receipt title={t(lang, 'portalTitle')} text={texts.portalComplaint} lang={lang} silent={silent} sound={sound} stamp={stamp} />
     </section>
   );
 }

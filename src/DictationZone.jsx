@@ -4,7 +4,6 @@ import { highlightSegments } from './highlight.js';
 import { isDictationBurst } from './burst.js';
 
 const HelpSheet = lazy(() => import('./HelpSheet.jsx'));
-const RING_DASH = 2 * Math.PI * 12;
 
 export default function DictationZone({
   lang = 'en',
@@ -77,11 +76,10 @@ export default function DictationZone({
           ?
         </button>
       </div>
-      <div className={`wave-bars${burstPulse ? ' burst' : ''}`} aria-hidden="true"><span /><span /><span /></div>
-      <div className="input-wrap">
+      <div className={`input-wrap${burstPulse ? ' burst' : ''}`}>
         <div className="highlight-layer" ref={layer} aria-hidden="true">
           {segments.map((segment, index) => segment.kind
-            ? <mark key={index} className={`hl-${segment.kind}`}>{segment.text}</mark>
+            ? <span key={index} className={`hl-token hl-${segment.kind}`}>{segment.text}</span>
             : <span key={index}>{segment.text}</span>)}
         </div>
         <textarea
@@ -129,10 +127,7 @@ export default function DictationZone({
       </div>
       {autoPending && (
         <div className="send-progress" role="status">
-          <svg viewBox="0 0 28 28" aria-hidden="true" focusable="false" style={{ '--dash': RING_DASH }}>
-            <circle className="send-track" cx="14" cy="14" r="12" />
-            <circle className="send-dash" cx="14" cy="14" r="12" />
-          </svg>
+          <span className="send-rule" aria-hidden="true"><span className="send-fill" /></span>
           <span>{t(lang, 'sending')}</span>
           <button type="button" className="link" onClick={onCancel}>{t(lang, 'cancelSend')}</button>
         </div>

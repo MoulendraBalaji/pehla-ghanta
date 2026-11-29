@@ -2,8 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { GOLDEN_HOUR_MS, pad, timeLeft } from './countdown.js';
 import { t } from './shared/strings.js';
 
-const CIRCUMFERENCE = 2 * Math.PI * 52;
-
 function levelFor(remaining) {
   if (remaining.expired || remaining.totalMs < 10 * 60_000) return 'critical';
   if (remaining.totalMs < 30 * 60_000) return 'hot';
@@ -89,22 +87,10 @@ export default function Countdown({ startedAt, lang = 'en' }) {
   }, [remaining.expired, remaining.minutes, startedAt, lang]);
 
   const fraction = Math.max(0, Math.min(1, remaining.totalMs / GOLDEN_HOUR_MS));
-  const dashOffset = CIRCUMFERENCE * (1 - fraction);
 
   return (
     <section className="countdown" role="timer" aria-live="off" data-level={level}>
       <div className="countdown-ring" aria-hidden="true">
-        <svg viewBox="0 0 120 120" className="countdown-svg" focusable="false">
-          <circle className="ring-track" cx="60" cy="60" r="52" />
-          <circle
-            className="ring-progress"
-            cx="60"
-            cy="60"
-            r="52"
-            strokeDasharray={CIRCUMFERENCE}
-            strokeDashoffset={dashOffset}
-          />
-        </svg>
         <span className="countdown-value">
           {remaining.expired ? (
             <span className="countdown-digits done">{t(lang, 'countdownDone')}</span>
@@ -115,6 +101,9 @@ export default function Countdown({ startedAt, lang = 'en' }) {
             </>
           )}
         </span>
+        <div className="countdown-track">
+          <span className="countdown-fill" style={{ transform: `scaleX(${fraction})` }} />
+        </div>
       </div>
       <div className="countdown-copy">
         <p className="countdown-label">{t(lang, 'firstHour')}</p>

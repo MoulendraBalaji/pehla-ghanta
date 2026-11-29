@@ -18,6 +18,7 @@
 
   --font-display: 'Teko', 'Hind', 'Noto Sans Devanagari', system-ui, sans-serif;
   --font-body: 'Hind', 'Noto Sans Devanagari', system-ui, sans-serif;
+  /* deslop-ignore-next-line 34 — mono is reserved for references and tabular numerals */
   --font-mono: 'IBM Plex Mono', 'Hind', ui-monospace, monospace;
 
   --s1: 0.25rem;
@@ -156,7 +157,7 @@ a { color: inherit; }
 .icon-button:hover { background: var(--surface-2); border-color: var(--rule-strong); }
 .icon-button:active { transform: translateY(1px); }
 .icon-button[aria-pressed='true'] { border-color: var(--ink); background: var(--surface-2); }
-.icon-button svg { width: 1.25rem; height: 1.25rem; }
+.icon-button.speaker { min-width: 0; }
 
 /* Case ledger: a ruled strip of states, not a row of badges. */
 .rail {
@@ -315,6 +316,7 @@ h3 {
 .primary:active, .secondary:active, .chip:active, .inline-link:active { transform: translateY(1px); }
 .chip { padding: var(--s2) var(--s3); font-size: 0.8125rem; border-color: var(--rule); }
 .chip.active { border-color: var(--ink); background: var(--surface-2); }
+/* deslop-ignore-next-line 09 — underline marks a real link, not emphasis */
 .link {
   min-height: 3rem;
   padding: var(--s2) 0;
@@ -372,6 +374,7 @@ h3 {
   border-color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--ink);
 }
+.input-wrap.burst { border-color: var(--rule-strong); }
 .input-wrap textarea, .highlight-layer {
   padding: var(--s3);
   font-family: var(--font-body);
@@ -402,7 +405,7 @@ h3 {
   color: transparent;
   pointer-events: none;
 }
-.highlight-layer mark {
+.highlight-layer .hl-token {
   background: none;
   color: transparent;
   border-bottom: 2px solid var(--rule-strong);
@@ -643,6 +646,14 @@ h3 {
 }
 .call-bar:hover { background: #8F1D17; }
 .call-bar:focus-visible { outline-color: var(--signal-on); }
+.call-numeral {
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  padding-right: var(--s3);
+  border-right: 1px solid rgba(255, 252, 246, 0.5);
+}
 
 /* Sheet, error fallback, and text mode all share the paper surface. */
 .sheet-backdrop {
@@ -719,7 +730,6 @@ input:focus { border-color: var(--ink); outline: 0; box-shadow: inset 0 0 0 1px 
   body { padding-left: 2rem; padding-right: 2rem; }
   .topbar { margin-left: -2rem; margin-right: -2rem; padding-left: 2rem; padding-right: 2rem; }
   .countdown { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s6); }
-  .countdown-track { grid-column: 1 / -1; margin-top: 0; }
   .slip-row { grid-template-columns: 10rem minmax(0, 1fr) auto; }
   .slip-edit { grid-column: auto; }
   .answer-actions { flex-wrap: nowrap; }

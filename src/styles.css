@@ -55,7 +55,7 @@
   --shadow-lift: 0 8px 20px rgba(15, 23, 42, 0.12);
 
   --gutter: 16px;
-  --dock: 80px;
+  --dock: 88px;
   --shell-width: 480px;
 
   --ease-pop: cubic-bezier(0.22, 1, 0.36, 1);
@@ -175,10 +175,10 @@ button:hover .cta-arrow, .action-button:hover .cta-arrow, .portal-link:hover .ct
   width: 100%;
   height: 100%;
   pointer-events: none;
-  opacity: 0.85;
+  opacity: 1;
   transition: opacity var(--d3) var(--ease-pop);
 }
-html[data-quiet='true'] .ambient { opacity: 0.38; }
+html[data-quiet='true'] .ambient { opacity: 0.46; }
 .ambient-mesh {
   transform-box: fill-box;
   transform-origin: center;
@@ -203,22 +203,24 @@ html[data-quiet='true'] .ambient-lines { opacity: 0.2; }
 }
 .topbar {
   position: sticky;
-  top: 0;
+  top: 12px;
   z-index: 20;
-  margin: 0 calc(-1 * var(--gutter));
+  width: 100%;
+  margin: 12px 0 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  transition: background-color var(--d3) var(--ease-pop), border-color var(--d3) var(--ease-pop);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
+  transition: background-color var(--d3) var(--ease-pop), border-color var(--d3) var(--ease-pop), box-shadow var(--d3) var(--ease-pop);
 }
+html[data-quiet='true'] .topbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32); }
 .topbar-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  max-width: var(--shell-width);
-  min-height: 60px;
-  margin: 0 auto;
-  padding: 6px var(--gutter);
+  min-height: 56px;
+  padding: 4px 8px 4px 16px;
 }
 .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .brand-icon { flex: none; width: 22px; height: 22px; color: var(--primary-text); }
@@ -1034,34 +1036,49 @@ h3 {
   overflow-wrap: anywhere;
 }
 
-/* Footer and full-bleed helpline dock ------------------------------------- */
+/* Footer and floating helpline button ------------------------------------- */
 .footer { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border); }
 .footer-note { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--ink-3); max-width: 78ch; }
 .call-bar {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 50%;
+  bottom: 16px;
   z-index: 30;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  width: 100%;
-  height: 52px;
-  min-height: 52px;
+  width: auto;
+  max-width: calc(100vw - 2 * var(--gutter));
+  min-height: 56px;
   margin: 0;
-  padding: 0 16px;
+  padding: 10px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  /* deslop-ignore-next-line 21 — the floating helpline button is intentionally rounded. */
+  border-radius: 24px;
   background: var(--dock-bg);
   color: var(--on-dock);
   font-family: var(--font-head);
   font-size: 0.8125rem;
   font-weight: 700;
+  line-height: 1.25;
   text-align: center;
   text-decoration: none;
+  transform: translateX(-50%);
+  box-shadow: 0 14px 32px rgba(185, 28, 28, 0.32);
 }
-.call-bar:hover { box-shadow: 0 -8px 24px rgba(185, 28, 28, 0.3); filter: brightness(1.06); }
+.call-bar:hover {
+  transform: translateX(-50%) translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 18px 38px rgba(185, 28, 28, 0.4);
+}
+.call-bar:active {
+  transform: translateX(-50%) scale(0.98);
+  box-shadow: 0 8px 20px rgba(185, 28, 28, 0.28);
+}
 .call-bar:focus-visible { outline-color: var(--on-dock); }
+.call-bar-short { display: inline; }
+.call-bar-full { display: none; }
 .phone-icon {
   flex: none;
   width: 18px;
@@ -1142,6 +1159,14 @@ input:focus { outline: 0; border-color: var(--accent); }
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Phone — keep the whole intake above the floating call button ----------- */
+@media (max-width: 639px) {
+  .screen { padding: 10px 0 16px; }
+  .question-card { padding: 16px; }
+  .question { margin: 12px 0 6px; font-size: 1.3125rem; }
+  .dictation-zone { gap: 10px; margin-top: 12px; }
+}
+
 /* Tablet — 720px container, compact top status strip --------------------- */
 @media (min-width: 640px) {
   :root { --gutter: 20px; --shell-width: 720px; }
@@ -1152,6 +1177,15 @@ input:focus { outline: 0; border-color: var(--accent); }
   .launch-card { padding: 28px; }
   .flow-strip { max-width: 560px; }
   .question { font-size: 1.5rem; }
+  .call-bar {
+    bottom: 20px;
+    min-height: 60px;
+    padding: 0 24px;
+    border-radius: var(--radius-pill);
+    white-space: nowrap;
+  }
+  .call-bar-short { display: none; }
+  .call-bar-full { display: inline; }
 }
 
 /* Desktop PC — split landing and 320px command rail ----------------------- */
@@ -1251,12 +1285,12 @@ input:focus { outline: 0; border-color: var(--accent); }
   .utility-pill { min-width: 40px; padding: 0 8px; }
   .status-button-label { display: none; }
   .status-button { padding: 0 8px; }
-  .screen { padding-top: 8px; padding-bottom: 16px; }
-  .question-card, .review-card { padding: 14px; }
-  .question { margin: 8px 0 4px; font-size: 1.25rem; }
-  .tip-panel { font-size: 0.8125rem; }
-  .dictation-zone { gap: 6px; margin-top: 8px; }
-  .input-wrap textarea { min-height: 80px; padding: 8px 52px 36px 10px; }
+  .screen { padding-top: 4px; padding-bottom: 12px; }
+  .question-card, .review-card { padding: 10px; }
+  .question { margin: 4px 0 2px; font-size: 1.1875rem; }
+  .tip-panel { font-size: 0.8125rem; line-height: 1.35; }
+  .dictation-zone { gap: 4px; margin-top: 6px; }
+  .input-wrap textarea { min-height: 72px; padding: 8px 52px 28px 10px; }
   .chip { padding: 0 6px; font-size: 0.75rem; }
   .input-meta-hint { font-size: 0.6875rem; }
   .answer-actions, .card-actions { gap: 8px; }
@@ -1290,4 +1324,5 @@ input:focus { outline: 0; border-color: var(--accent); }
   .ambient-mesh { transform: none; }
   .mic-rings circle, .mic-waves circle, .phone-icon { opacity: 0; transform: none; }
   button:hover, .action-button:hover, .portal-link:hover, .quick-call:hover { transform: none; }
+  .call-bar:hover, .call-bar:active { transform: translateX(-50%); }
 }

@@ -760,7 +760,8 @@ export default function App() {
           <svg className="phone-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
             <path d="M6.5 3.5h3l1.2 4-2 1.4a12 12 0 0 0 6.4 6.4l1.4-2 4 1.2v3c0 1.1-.9 2-2 2A16.5 16.5 0 0 1 4.5 5.5c0-1.1.9-2 2-2Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
           </svg>
-          <span aria-hidden="true">{t(lang, 'callDock')}</span>
+          <span className="call-bar-short" aria-hidden="true">1930</span>
+          <span className="call-bar-full" aria-hidden="true">{t(lang, 'callDock')}</span>
         </a>
       </div>
     </>

@@ -13,13 +13,13 @@ export default function AmbientBackdrop() {
     >
       <defs>
         <radialGradient id="pg-ambient-blue">
-          <stop offset="0" stopColor="#EFF6FF" stopOpacity="0.95" />
-          <stop offset="0.6" stopColor="#EFF6FF" stopOpacity="0.45" />
+          <stop offset="0" stopColor="#DBEAFE" stopOpacity="1" />
+          <stop offset="0.6" stopColor="#BFDBFE" stopOpacity="0.7" />
           <stop offset="1" stopColor="#EFF6FF" stopOpacity="0" />
         </radialGradient>
         <radialGradient id="pg-ambient-teal">
-          <stop offset="0" stopColor="#CCFBF1" stopOpacity="0.9" />
-          <stop offset="0.6" stopColor="#CCFBF1" stopOpacity="0.4" />
+          <stop offset="0" stopColor="#99F6E4" stopOpacity="0.95" />
+          <stop offset="0.6" stopColor="#5EEAD4" stopOpacity="0.6" />
           <stop offset="1" stopColor="#CCFBF1" stopOpacity="0" />
         </radialGradient>
       </defs>
@@ -31,7 +31,7 @@ export default function AmbientBackdrop() {
         <ellipse cx="1250" cy="780" rx="580" ry="370" fill="url(#pg-ambient-teal)" />
       </g>
 
-      <g className="ambient-lines" fill="none" stroke="#CBD5E1" strokeWidth="1">
+      <g className="ambient-lines" fill="none" stroke="#94A3B8" strokeWidth="1.2">
         <circle cx="1260" cy="160" r="96" />
         <circle cx="1260" cy="160" r="164" />
         <circle cx="1260" cy="160" r="232" />

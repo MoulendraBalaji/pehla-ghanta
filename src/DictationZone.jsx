@@ -13,6 +13,7 @@ export default function DictationZone({
   onSelect,
   onSubmit,
   onSkip,
+  onMicHint,
   inputRef,
   chips = [],
   disabled = false,
@@ -24,7 +25,6 @@ export default function DictationZone({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [burstPulse, setBurstPulse] = useState(false);
   const opener = useRef(null);
-  const layer = useRef(null);
   const previous = useRef(value);
   const burstTimer = useRef(null);
 
@@ -59,55 +59,80 @@ export default function DictationZone({
   }, [inputRef]);
 
   const segments = highlightSegments(value, fields);
+  const understood = segments.filter((segment) => segment.kind);
 
   return (
     <div className="dictation-zone">
       <div className="dictation-top">
-        <span className="pill">{t(lang, 'dictationReady')}</span>
-        <span className="highlight-key">{t(lang, 'highlightLegend')}</span>
+        <span className="ready-status">
+          <span className="ready-dot" aria-hidden="true" />
+          {t(lang, 'dictationReady')}
+        </span>
         <button
           ref={opener}
           type="button"
-          className="icon-button help-button"
+          className="tips-button help-button"
           aria-label={t(lang, 'dictationHelp')}
           aria-expanded={sheetOpen}
           onClick={() => setSheetOpen(true)}
         >
-          ?
+          {t(lang, 'tipsButton')} <span aria-hidden="true">?</span>
         </button>
       </div>
+
       <div className={`input-wrap${burstPulse ? ' burst' : ''}`}>
-        <div className="highlight-layer" ref={layer} aria-hidden="true">
-          {segments.map((segment, index) => segment.kind
-            ? <span key={index} className={`hl-token hl-${segment.kind}`}>{segment.text}</span>
-            : <span key={index}>{segment.text}</span>)}
-        </div>
         <textarea
           ref={inputRef}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          onScroll={(event) => {
-            if (layer.current) layer.current.scrollTop = event.currentTarget.scrollTop;
-          }}
           placeholder={t(lang, 'textPlaceholder')}
           aria-label={t(lang, 'storyPrompt')}
           rows={5}
           spellCheck="false"
           disabled={disabled}
         />
+        <button
+          type="button"
+          className="mic-button"
+          aria-label={t(lang, 'micTrigger')}
+          onClick={() => {
+            try {
+              inputRef?.current?.focus();
+            } catch {
+              // Focusing the box is an enhancement.
+            }
+            onMicHint?.();
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
+            <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        </button>
       </div>
-      <button
-        type="button"
-        className={`toggle${autoSend ? ' on' : ''}`}
-        aria-label={t(lang, 'autoSend')}
-        aria-pressed={autoSend}
-        onClick={onToggleAutoSend}
-        disabled={disabled}
-      >
-        <span className="toggle-dot" aria-hidden="true" />
-        {t(lang, autoSend ? 'autoSendOn' : 'autoSendOff')}
-      </button>
-      <p className="fineprint">{t(lang, 'autoSendNote')}</p>
+
+      <div className="highlight-layer" aria-hidden="true" hidden={understood.length === 0}>
+        <span className="highlight-caption">{t(lang, 'highlightLegend')}:</span>
+        {understood.map((segment, index) => (
+          <span key={index} className={`understood-token token-${segment.kind}`}>{segment.text}</span>
+        ))}
+      </div>
+
+      <div className="input-meta">
+        <button
+          type="button"
+          className={`toggle${autoSend ? ' on' : ''}`}
+          aria-label={t(lang, 'autoSend')}
+          aria-pressed={autoSend}
+          onClick={onToggleAutoSend}
+          disabled={disabled}
+        >
+          <span className="toggle-dot" aria-hidden="true" />
+          {t(lang, autoSend ? 'autoSendOn' : 'autoSendOff')}
+        </button>
+        <span className="input-meta-hint">{t(lang, 'autoSendNote')}</span>
+      </div>
+
       {chips.length > 0 && (
         <div className="quick-chips" role="group" aria-label={t(lang, 'quickAnswers')}>
           {chips.map((chip) => (
@@ -117,6 +142,7 @@ export default function DictationZone({
           ))}
         </div>
       )}
+
       <div className="answer-actions">
         <button type="button" className="primary" onClick={onSubmit} disabled={disabled || !value.trim()}>
           {t(lang, 'sendAnswer')}
@@ -125,6 +151,7 @@ export default function DictationZone({
           {t(lang, 'dontKnow')}
         </button>
       </div>
+
       {autoPending && (
         <div className="send-progress" role="status">
           <span className="send-rule" aria-hidden="true"><span className="send-fill" /></span>
@@ -132,6 +159,7 @@ export default function DictationZone({
           <button type="button" className="link" onClick={onCancel}>{t(lang, 'cancelSend')}</button>
         </div>
       )}
+
       {sheetOpen && (
         <Suspense fallback={null}>
           <HelpSheet

@@ -9,10 +9,12 @@ function levelFor(remaining) {
   return 'calm';
 }
 
-export default function Countdown({ startedAt, lang = 'en' }) {
+export default function Countdown({ startedAt, lang = 'en', sound = false, toggleSound, onReset }) {
   const [now, setNow] = useState(() => Date.now());
+  const [confirmReset, setConfirmReset] = useState(false);
   const lastMinute = useRef(null);
   const interval = useRef(null);
+  const confirmTimer = useRef(null);
 
   useEffect(() => {
     const stop = () => {
@@ -53,6 +55,14 @@ export default function Countdown({ startedAt, lang = 'en' }) {
     };
   }, [startedAt]);
 
+  useEffect(() => () => {
+    try {
+      window.clearTimeout(confirmTimer.current);
+    } catch {
+      // Nothing to cancel.
+    }
+  }, []);
+
   const remaining = timeLeft(startedAt, now);
   const level = levelFor(remaining);
 
@@ -77,7 +87,6 @@ export default function Countdown({ startedAt, lang = 'en' }) {
     const milestone = remaining.expired || minutes % 10 === 0 || minutes === 5 || minutes === 1;
     if (!milestone || lastMinute.current === minutes) return;
     lastMinute.current = minutes;
-    // The live region lives in this component; no parent re-render is needed.
     try {
       const region = document.getElementById('countdown-sr');
       if (region) region.textContent = t(lang, 'countdownSr').replace('{minutes}', String(minutes));
@@ -88,26 +97,70 @@ export default function Countdown({ startedAt, lang = 'en' }) {
 
   const fraction = Math.max(0, Math.min(1, remaining.totalMs / GOLDEN_HOUR_MS));
 
+  const handleReset = () => {
+    if (!confirmReset) {
+      setConfirmReset(true);
+      try {
+        window.clearTimeout(confirmTimer.current);
+        confirmTimer.current = window.setTimeout(() => setConfirmReset(false), 3200);
+      } catch {
+        // Confirmation still works without an auto-cancel timer.
+      }
+      return;
+    }
+    try {
+      window.clearTimeout(confirmTimer.current);
+    } catch {
+      // Nothing to cancel.
+    }
+    setConfirmReset(false);
+    onReset?.();
+  };
+
   return (
     <section className="countdown" role="timer" aria-live="off" data-level={level}>
-      <div className="countdown-ring" aria-hidden="true">
-        <span className="countdown-value">
-          {remaining.expired ? (
-            <span className="countdown-digits done">{t(lang, 'countdownDone')}</span>
-          ) : (
-            <>
-              <span className="countdown-digits">{pad(remaining.hours)}:{pad(remaining.minutes)}</span>
-              <span className="countdown-seconds" key={remaining.seconds}>:{pad(remaining.seconds)}</span>
-            </>
-          )}
-        </span>
-        <div className="countdown-track">
-          <span className="countdown-fill" style={{ transform: `scaleX(${fraction})` }} />
+      <div className="status-row">
+        <div className="status-clock" aria-hidden="true">
+          <span className="status-dot" />
+          <span className="status-prefix">{t(lang, 'firstHour')}:</span>
+          <span className="countdown-value">
+            {remaining.expired ? (
+              <span className="countdown-digits done">{t(lang, 'countdownDone')}</span>
+            ) : (
+              <>
+                <span className="countdown-digits">{pad(remaining.hours)}:{pad(remaining.minutes)}</span>
+                <span className="countdown-seconds" key={remaining.seconds}>:{pad(remaining.seconds)}</span>
+              </>
+            )}
+          </span>
+        </div>
+        <div className="status-controls">
+          <button
+            type="button"
+            className="status-button"
+            onClick={toggleSound}
+            aria-label={t(lang, 'soundLabel')}
+            aria-pressed={Boolean(sound)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
+              <path d="M4 9v6h4l5 4V5L8 9H4Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+              {sound
+                ? <path d="M16 9a4 4 0 0 1 0 6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                : <path d="m17 9 4 6m0-6-4 6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />}
+            </svg>
+            <span className="status-button-label">{t(lang, sound ? 'soundOn' : 'soundOff')}</span>
+          </button>
+          <button
+            type="button"
+            className={`status-button reset-button${confirmReset ? ' confirming' : ''}`}
+            onClick={handleReset}
+          >
+            {confirmReset ? t(lang, 'resetConfirm') : t(lang, 'resetCase')}
+          </button>
         </div>
       </div>
-      <div className="countdown-copy">
-        <p className="countdown-label">{t(lang, 'firstHour')}</p>
-        <p className="fineprint">{t(lang, 'frameNote')}</p>
+      <div className="status-track" aria-hidden="true">
+        <span className="countdown-fill" style={{ transform: `scaleX(${fraction})` }} />
       </div>
       <p id="countdown-sr" className="sr-only" aria-live="polite" aria-atomic="true" />
     </section>

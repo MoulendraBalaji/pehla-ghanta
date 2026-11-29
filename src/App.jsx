@@ -44,6 +44,13 @@ const FIELD_LABEL_KEYS = Object.freeze({
   ref: 'fieldRef',
   scammer: 'fieldScammer',
 });
+const FIELD_ICONS = Object.freeze({
+  amount: '₹',
+  when: '◷',
+  bank: '▣',
+  ref: '#',
+  scammer: '◎',
+});
 const BANK_CHIPS = Object.freeze(['PhonePe', 'Google Pay', 'Paytm', 'SBI', 'HDFC', 'ICICI', 'Axis']);
 const PHASE_ORDER = Object.freeze(['GREET', 'ASK', 'CONFIRM', 'RESULTS']);
 const TIME_CHIPS = Object.freeze([
@@ -88,6 +95,7 @@ export default function App() {
   const [reading, setReading] = useState(false);
   const [autoSend, setAutoSend] = useState(true);
   const [autoPending, setAutoPending] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(false);
 
   const submitRef = useRef(() => {});
   const autoTimer = useRef(null);
@@ -130,6 +138,14 @@ export default function App() {
   }, [scale]);
 
   useEffect(() => {
+    try {
+      document.documentElement.dataset.quiet = quiet ? 'true' : 'false';
+    } catch {
+      // Quiet styling still applies to the shell via its own data attribute.
+    }
+  }, [quiet]);
+
+  useEffect(() => {
     if (lang === 'te') loadLanguageFont('te').catch(() => {});
     if (lang === 'ta') loadLanguageFont('ta').catch(() => {});
   }, [lang]);
@@ -139,7 +155,16 @@ export default function App() {
     currentRef.current = state.current;
   }, [state.phase, state.current]);
 
+  // A tap on "Type here" means the keyboard should be ready on the next screen,
+  // including on touch devices where DictationZone deliberately does not autofocus.
   useEffect(() => {
+    if (!focusRequest || state.phase !== 'ASK') return;
+    inputRef.current?.focus();
+    setFocusRequest(false);
+  }, [focusRequest, state.phase]);
+
+  useEffect(() => {
+    if (focusRequest && state.phase === 'ASK') return;
     let frame = null;
     try {
       frame = window.requestAnimationFrame(() => headingRef.current?.focus());
@@ -364,7 +389,7 @@ export default function App() {
     : state.phase === 'GREET'
       ? t(lang, 'headline')
       : state.phase === 'CONFIRM'
-        ? t(lang, 'caseSlip')
+        ? t(lang, 'reviewTitle')
         : t(lang, 'documentsTitle');
 
   const readAloud = () => {
@@ -378,6 +403,8 @@ export default function App() {
     setReading(true);
   };
 
+  // Only bank and time have real quick answers. The old "I don't know" chip
+  // duplicated the single action button, so it is removed here, not hidden.
   const quickChips = state.current === 'bank'
     ? [
         ...BANK_CHIPS.map((name) => ({ id: name, label: name, value: name, submit: false })),
@@ -385,9 +412,7 @@ export default function App() {
       ]
     : state.current === 'when'
       ? TIME_CHIPS.map((chip) => ({ id: chip.id, label: t(lang, chip.labelKey), value: chip.value, submit: true }))
-      : state.current === 'ref' || state.current === 'scammer'
-        ? [{ id: 'dontknow', label: t(lang, 'dontKnow'), value: '', submit: 'skip' }]
-        : [];
+      : [];
 
   const onChip = (chip) => {
     if (chip.submit === 'skip') {
@@ -423,8 +448,14 @@ export default function App() {
     </>
   );
 
+  const tipFor = state.current === 'ref'
+    ? t(lang, 'tipUtr')
+    : state.current === 'scammer'
+      ? t(lang, 'tipScammer')
+      : t(lang, 'tipDefault');
+
   return (
-    <div className={state.phase === 'GREET' ? 'shell' : 'shell in-case'}>
+    <div className={state.phase === 'GREET' ? 'shell' : 'shell in-case'} data-quiet={quiet ? 'true' : 'false'}>
       <Header
         lang={lang}
         setLang={setLang}
@@ -434,7 +465,15 @@ export default function App() {
         toggleQuiet={toggleQuiet}
       />
 
-      {state.phase !== 'GREET' && <Countdown startedAt={state.startedAt} lang={lang} />}
+      {state.phase !== 'GREET' && (
+        <Countdown
+          startedAt={state.startedAt}
+          lang={lang}
+          sound={sound}
+          toggleSound={toggleSound}
+          onReset={clearEverything}
+        />
+      )}
       {state.phase !== 'GREET' && <Rail fields={state.fields} current={state.current} lang={lang} />}
       <div className="notices">{notices}</div>
 
@@ -445,50 +484,79 @@ export default function App() {
           onReset={clearEverything}
         >
           <main className="screen" data-testid={screenTestId}>
-            <div className="heading-row">
-              <h1 ref={headingRef} tabIndex={-1} className={state.phase === 'ASK' ? 'question' : 'screen-title'}>
-                {state.phase === 'ASK' && (
-                  <span aria-live="polite" aria-atomic="true">{headingText}</span>
-                )}
-                {state.phase !== 'ASK' && headingText}
-              </h1>
-              {!quiet && features.quietMode && (
-                <button type="button" className="icon-button speaker" onClick={readAloud} aria-label={t(lang, 'readQuestion')}>
-                  {t(lang, 'readAloud')}
-                </button>
-              )}
-            </div>
-
             {state.phase === 'GREET' && (
-              <div className="stack">
-                <p className="lead">{t(lang, 'productFrame')}</p>
-                <p className="fineprint">{t(lang, 'frameNote')}</p>
-                <button type="button" className="primary" onClick={() => {
-                  dispatch({ type: 'GREET', startedAt: Date.now() });
-                }}>
-                  {t(lang, 'startCase')}
-                </button>
+              <>
+                <span className="context-badge">{t(lang, 'contextBadge')}</span>
+                <h1 ref={headingRef} tabIndex={-1} className="screen-title">{headingText}</h1>
+                <section className="hero-card">
+                  <p className="hero-copy">{t(lang, 'productFrame')}</p>
+                  <button
+                    type="button"
+                    className="mic-trigger"
+                    aria-label={t(lang, 'micTrigger')}
+                    onClick={() => dispatch({ type: 'GREET', startedAt: Date.now() })}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
+                      <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.9" />
+                      <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+                    </svg>
+                  </button>
+                  <p className="mic-trigger-label">{t(lang, 'startCase')}</p>
+                  <button
+                    type="button"
+                    className="type-link"
+                    onClick={() => {
+                      setFocusRequest(true);
+                      dispatch({ type: 'GREET', startedAt: Date.now() });
+                    }}
+                  >
+                    {t(lang, 'typeHere')}
+                  </button>
+                </section>
+
                 <div className="demo-row">
-                  <span>{t(lang, 'demo')}</span>
-                  {DEMOS.map((demo) => (
-                    <button key={demo.id} type="button" className="chip" onClick={() => runDemo(demo)} disabled={demoBusy}>
-                      {t(lang, demo.labelKey)}
+                  {DEMOS.map((demo, index) => (
+                    <button
+                      key={demo.id}
+                      type="button"
+                      className="demo-button"
+                      onClick={() => runDemo(demo)}
+                      disabled={demoBusy}
+                    >
+                      {t(lang, index === 0 ? 'demoHinglishShort' : 'demoUpiShort')}
                     </button>
                   ))}
                 </div>
-                <section className="how" aria-labelledby="how-title">
-                  <h2 id="how-title">{t(lang, 'howItWorks')}</h2>
-                  <ol className="how-list">
-                    <li><span>1</span>{t(lang, 'stepSpeak')}</li>
-                    <li><span>2</span>{t(lang, 'stepCheck')}</li>
-                    <li><span>3</span>{t(lang, 'stepCopy')}</li>
-                  </ol>
+
+                <section className="flow-strip" aria-label={t(lang, 'howItWorks')}>
+                  <div className="flow-step"><span className="flow-number">1</span><span>{t(lang, 'stepSpeak')}</span></div>
+                  <div className="flow-step"><span className="flow-number">2</span><span>{t(lang, 'stepCheck')}</span></div>
+                  <div className="flow-step"><span className="flow-number">3</span><span>{t(lang, 'stepCopy')}</span></div>
                 </section>
-              </div>
+
+                <section className="trust-box">
+                  <p>{t(lang, 'trustNote')}</p>
+                  <p className="fineprint">{t(lang, 'frameNote')}</p>
+                </section>
+              </>
             )}
 
             {state.phase === 'ASK' && (
-              <div className="stack">
+              <section className="question-card">
+                <div className="question-head">
+                  <span className="question-badge">
+                    {t(lang, 'questionPrefix')}{FIELD_ORDER.indexOf(state.current) + 1}{t(lang, 'questionSuffix')}
+                  </span>
+                  {!quiet && features.quietMode && (
+                    <button type="button" className="speaker" onClick={readAloud} aria-label={t(lang, 'readQuestion')}>
+                      {t(lang, 'readAloud')}
+                    </button>
+                  )}
+                </div>
+                <h1 ref={headingRef} tabIndex={-1} className="question">
+                  <span aria-live="polite" aria-atomic="true">{headingText}</span>
+                </h1>
+                <p className="tip-panel">{tipFor}</p>
                 <DictationZone
                   lang={lang}
                   value={demoText || input}
@@ -497,6 +565,7 @@ export default function App() {
                   onSelect={onChip}
                   onSubmit={() => handleSubmit(demoText || input)}
                   onSkip={() => handleSubmit('', { skip: true })}
+                  onMicHint={() => setNotice(t(lang, 'micHint'))}
                   inputRef={inputRef}
                   chips={quickChips}
                   disabled={demoBusy}
@@ -506,28 +575,37 @@ export default function App() {
                   onCancel={cancelAutoSend}
                 />
                 <p className="fineprint">{t(lang, 'scamTypeNote')}</p>
-              </div>
+              </section>
             )}
 
             {state.phase === 'CONFIRM' && (
-              <div className="stack">
-                <section className="card slip" aria-label={t(lang, 'caseSlip')}>
-                  <p className="summary" ref={summaryRef}>{summary}</p>
-                  <ul className="slip-rows">
+              <>
+                <section className="review-card">
+                  <div className="review-head">
+                    <h1 ref={headingRef} tabIndex={-1} className="screen-title">{headingText}</h1>
+                    <p className="review-subtitle">{t(lang, 'reviewSubtitle')}</p>
+                  </div>
+                  <ul className="review-list">
                     {FIELD_ORDER.map((field) => (
-                      <li key={field}>
-                        <button type="button" className="slip-row" onClick={() => dispatch({ type: 'ASK', field })}>
-                          <span className="slip-label">{t(lang, FIELD_LABEL_KEYS[field])}</span>
-                          <span className="slip-value">{fieldValue(state.fields[field], lang)}</span>
-                          <span className="slip-edit">{t(lang, 'tapToEdit')}</span>
+                      <li key={field} className="review-row">
+                        <span className="review-icon" aria-hidden="true">{FIELD_ICONS[field]}</span>
+                        <span className="review-label">{t(lang, FIELD_LABEL_KEYS[field])}</span>
+                        <span className="review-value">{fieldValue(state.fields[field], lang)}</span>
+                        <button
+                          type="button"
+                          className="edit-button"
+                          onClick={() => dispatch({ type: 'ASK', field })}
+                        >
+                          {t(lang, 'edit')}
                         </button>
                       </li>
                     ))}
                   </ul>
+                  <p className="sr-only" ref={summaryRef}>{summary}</p>
                 </section>
 
                 {features.multiPayment && (
-                  <section className="card">
+                  <section className="card compact-card">
                     <p>{t(lang, 'morePayments')}</p>
                     {!paymentAsked && !paymentDeclined && (
                       <div className="actions">
@@ -560,7 +638,7 @@ export default function App() {
                     ) : <p>{t(lang, 'maxPayments')}</p>}
                     {state.payments.length > 0 && (
                       <>
-                        <ul className="payment-list">
+                        <ul className="payment-list tabular">
                           {state.payments.map((payment) => <li key={payment.id}>₹{Number(payment.amount).toLocaleString('en-IN')}</li>)}
                         </ul>
                         <p>{t(lang, 'paymentTotal')}: ₹{totalPayments.toLocaleString('en-IN')}</p>
@@ -569,22 +647,23 @@ export default function App() {
                   </section>
                 )}
 
-                <section className="card reality" aria-label={t(lang, 'stopNow')}>
+                <section className="card compact-card" aria-label={t(lang, 'stopNow')}>
                   <h2>{t(lang, 'stopNow')}</h2>
                   <p>{advice.sentence}</p>
                   <p>{advice.firstAction}</p>
                 </section>
 
-                <button type="button" className="primary" onClick={() => dispatch({ type: 'RESULTS' })}>
-                  {t(lang, 'makeDocuments')}
+                <button type="button" className="primary full-cta" onClick={() => dispatch({ type: 'RESULTS' })}>
+                  {t(lang, 'generateReports')}
                 </button>
-              </div>
+              </>
             )}
 
             {state.phase === 'RESULTS' && (
-              <div className="stack">
+              <>
+                <h1 ref={headingRef} tabIndex={-1} className="sr-only">{headingText}</h1>
                 <p className="hint">{t(lang, 'cannotFreeze')}</p>
-                <section className="card reality" aria-label={t(lang, 'stopNow')}>
+                <section className="card compact-card" aria-label={t(lang, 'stopNow')}>
                   <h2>{t(lang, 'stopNow')}</h2>
                   <p>{advice.sentence}</p>
                 </section>
@@ -614,23 +693,13 @@ export default function App() {
                     )}
                   </section>
                 </Suspense>
-              </div>
+              </>
             )}
           </main>
         </ScreenBoundary>
       </div>
 
       <footer className="footer">
-        <button type="button" className="link" onClick={clearEverything}>{t(lang, 'clearAll')}</button>
-        <button
-          type="button"
-          className="link"
-          aria-label={t(lang, 'soundLabel')}
-          aria-pressed={sound && !quiet}
-          onClick={toggleSound}
-        >
-          {t(lang, sound && !quiet ? 'soundOn' : 'soundOff')}
-        </button>
         <p className="fineprint">{t(lang, storageOk ? 'savedNote' : 'savedFallback')}</p>
         <p className="fineprint">{t(lang, 'noRecovery')}</p>
         <p className="fineprint" hidden={state.phase === 'RESULTS'}>{t(lang, 'cannotFreeze')}</p>
@@ -638,8 +707,7 @@ export default function App() {
       </footer>
 
       <a className="call-bar" href="tel:1930" aria-label={t(lang, 'call1930Bar')}>
-        <span className="call-numeral" aria-hidden="true">1930</span>
-        <span>{t(lang, 'call1930Bar')}</span>
+        <span aria-hidden="true">{t(lang, 'callDock')}</span>
       </a>
     </div>
   );

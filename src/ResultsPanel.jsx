@@ -5,16 +5,40 @@ import { copyText, speakText } from './speech.js';
 
 function Card({ title, text, lang, silent, stamp }) {
   const [copied, setCopied] = useState('');
+  const [toast, setToast] = useState('');
   const [reading, setReading] = useState(false);
   const [noVoice, setNoVoice] = useState(false);
   const stopRef = useRef(() => {});
+  const toastTimer = useRef(null);
 
-  useEffect(() => () => stopRef.current(), []);
+  useEffect(() => () => {
+    try {
+      window.clearTimeout(toastTimer.current);
+    } catch {
+      // Nothing to clean up.
+    }
+    stopRef.current();
+  }, []);
 
   const handleCopy = async () => {
-    const ok = await copyText(text);
+    let ok = false;
+    try {
+      ok = await copyText(text);
+    } catch {
+      ok = false;
+    }
     setCopied(ok ? 'copied' : 'copyFailed');
-    window.setTimeout(() => setCopied(''), 2200);
+    setToast(t(lang, ok ? 'copiedToast' : 'copyFailed'));
+    try {
+      window.clearTimeout(toastTimer.current);
+      toastTimer.current = window.setTimeout(() => {
+        setToast('');
+        setCopied('');
+      }, 2200);
+    } catch {
+      setToast('');
+      setCopied('');
+    }
   };
 
   const handleRead = () => {
@@ -34,8 +58,19 @@ function Card({ title, text, lang, silent, stamp }) {
       <h3>{title}</h3>
       <pre className="result-text">{text}</pre>
       <div className="card-actions">
-        <button type="button" className="secondary" onClick={handleCopy}>
-          {t(lang, copied ? copied : 'copy')}
+        <button
+          type="button"
+          className={`secondary copy-button${copied === 'copied' ? ' copied' : ''}`}
+          onClick={handleCopy}
+        >
+          <svg className="copy-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
+            <g className="icon-copy" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+              <rect x="8" y="8" width="11" height="12" rx="2" />
+              <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2" />
+            </g>
+            <path className="icon-check" d="m5 12 4 4 10-10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span>{t(lang, copied || 'copy')}</span>
         </button>
         {!silent && (
           <button type="button" className="secondary" onClick={handleRead}>
@@ -44,6 +79,7 @@ function Card({ title, text, lang, silent, stamp }) {
         )}
       </div>
       {noVoice && <p className="notice">{t(lang, 'noVoice')}</p>}
+      {toast && <p className="toast" role="status">{toast}</p>}
     </article>
   );
 }
@@ -60,7 +96,7 @@ export default function ResultsPanel({ fields, lang = 'en', payments = [], silen
           <a className="secondary inline-link" href={shareHref} target="_blank" rel="noopener noreferrer">
             {t(lang, 'shareText')}
           </a>
-          <p className="share-note">{t(lang, 'sharePointer')}</p>
+          <p className="share-note">{t(lang, 'shareOnlyScript')}</p>
         </>
       )}
       <Card title={t(lang, 'callTitle')} text={texts.call1930} lang={lang} silent={silent} stamp={stamp} />

@@ -68,6 +68,10 @@ describe('server-rendered UI', () => {
       expect(html.match(/<h1\b/g)).toHaveLength(1);
       expect(html).toContain(STRINGS[lang].bankQuestion);
       expect(html).toContain('aria-live="polite"');
+      expect(html).toContain(STRINGS[lang].dictationReady);
+      expect(html).toContain('class="highlight-layer"');
+      expect(html).toContain(`aria-label="${STRINGS[lang].autoSend}"`);
+      expect(html).toContain('PhonePe');
       expect(html).not.toContain('data-testid="screen-open"');
     }
   });

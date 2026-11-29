@@ -9,6 +9,7 @@ import { loadCase, saveCase, clearCase } from './storage.js';
 import { clearPrefs, loadQuiet, loadScale, saveQuiet, saveScale, SCALES } from './storagePrefs.js';
 import { speakText } from './speech.js';
 import { getAdvice } from './advice.js';
+import { isDictationBurst } from './burst.js';
 import { loadLanguageFont } from './fonts.js';
 import { DEMOS } from './demo.js';
 import Countdown from './Countdown.jsx';
@@ -71,8 +72,13 @@ export default function App() {
     return Boolean(loadQuiet());
   });
   const [reading, setReading] = useState(false);
+  const [autoSend, setAutoSend] = useState(true);
+  const [autoPending, setAutoPending] = useState(false);
 
   const submitRef = useRef(() => {});
+  const autoTimer = useRef(null);
+  const pendingText = useRef('');
+  const previousInput = useRef('');
   const inputRef = useRef(null);
   const headingRef = useRef(null);
   const summaryRef = useRef(null);
@@ -111,6 +117,7 @@ export default function App() {
 
   useEffect(() => () => {
     window.clearInterval(demoTimer.current);
+    cancelAutoSend();
     stopRead.current();
   }, []);
 
@@ -124,20 +131,78 @@ export default function App() {
   }, []);
 
   const toggleQuiet = useCallback(() => {
-    setQuiet((current) => {
+    const next = !quiet;
+    setQuiet(next);
+    saveQuiet(next);
+    if (next) {
+      stopRead.current();
+      setReading(false);
+    }
+    setNotice(t(lang, next ? 'quietOn' : 'quietOff'));
+  }, [quiet, lang]);
+
+  const cancelAutoSend = useCallback(() => {
+    try {
+      window.clearTimeout(autoTimer.current);
+    } catch {
+      // No timer is running.
+    }
+    autoTimer.current = null;
+    pendingText.current = '';
+    setAutoPending(false);
+  }, []);
+
+  const startAutoSend = useCallback((text) => {
+    cancelAutoSend();
+    const trimmed = String(text || '').trim();
+    if (!autoSend || demoBusy || trimmed.length < 8) return;
+    pendingText.current = trimmed;
+    setAutoPending(true);
+    try {
+      autoTimer.current = window.setTimeout(() => {
+        const answer = pendingText.current;
+        cancelAutoSend();
+        if (answer) submitRef.current(answer);
+      }, 2500);
+    } catch {
+      cancelAutoSend();
+    }
+  }, [autoSend, demoBusy, cancelAutoSend]);
+
+  const toggleAutoSend = useCallback(() => {
+    setAutoSend((current) => {
       const next = !current;
-      saveQuiet(next);
-      if (next) {
-        stopRead.current();
-        setReading(false);
-      }
+      if (!next) cancelAutoSend();
       return next;
     });
-  }, []);
+  }, [cancelAutoSend]);
+
+  const handleTextChange = useCallback((raw) => {
+    const value = String(raw || '');
+    const before = previousInput.current;
+    previousInput.current = value;
+    setDemoText('');
+    setInput(value);
+    if (state.phase !== 'ASK' || demoBusy) return;
+    if (autoSend && isDictationBurst(before, value) && value.trim().length >= 8) {
+      startAutoSend(value);
+    } else if (value.length - before.length < 8) {
+      // Any small edit, including a correction or deletion, cancels the ring.
+      cancelAutoSend();
+    }
+  }, [state.phase, demoBusy, autoSend, startAutoSend, cancelAutoSend]);
+
+  useEffect(() => {
+    previousInput.current = '';
+    cancelAutoSend();
+  }, [state.phase, cancelAutoSend]);
 
   const handleSubmit = useCallback((raw, options = {}) => {
     const text = String(raw || '').trim();
     if (!text && !options.skip) return;
+    cancelAutoSend();
+    previousInput.current = '';
+    setDemoText('');
     stopRead.current();
     setReading(false);
     if (state.phase === 'CONFIRM' && isYesPhrase(text)) {
@@ -172,7 +237,7 @@ export default function App() {
       field: options.field || (phaseRef.current === 'ASK' ? currentRef.current : undefined),
     });
     setInput('');
-  }, [state.phase]);
+  }, [state.phase, cancelAutoSend]);
 
   useEffect(() => {
     submitRef.current = handleSubmit;
@@ -180,6 +245,8 @@ export default function App() {
 
   const runDemo = (demo) => {
     if (demoBusy) return;
+    cancelAutoSend();
+    previousInput.current = '';
     window.clearInterval(demoTimer.current);
     setLang(demo.lang);
     setDemoBusy(true);
@@ -208,6 +275,8 @@ export default function App() {
   };
 
   const clearEverything = () => {
+    cancelAutoSend();
+    previousInput.current = '';
     stopRead.current();
     setReading(false);
     clearCase();
@@ -265,7 +334,7 @@ export default function App() {
       handleSubmit(chip.value, { field: state.current });
       return;
     }
-    setInput(chip.value);
+    handleTextChange(chip.value);
     window.requestAnimationFrame(() => inputRef.current?.focus());
   };
 
@@ -358,12 +427,18 @@ export default function App() {
                 <DictationZone
                   lang={lang}
                   value={demoText || input}
-                  onChange={(value) => { setDemoText(''); setInput(value); }}
+                  fields={state.fields}
+                  onChange={handleTextChange}
+                  onSelect={onChip}
                   onSubmit={() => handleSubmit(demoText || input)}
                   onSkip={() => handleSubmit('', { skip: true })}
                   inputRef={inputRef}
                   chips={quickChips}
                   disabled={demoBusy}
+                  autoSend={autoSend}
+                  onToggleAutoSend={toggleAutoSend}
+                  autoPending={autoPending}
+                  onCancel={cancelAutoSend}
                 />
                 <p className="fineprint">{t(lang, 'scamTypeNote')}</p>
               </div>

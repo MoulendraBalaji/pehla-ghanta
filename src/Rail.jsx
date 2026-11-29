@@ -29,7 +29,7 @@ export default function Rail({ fields = {}, current = null, lang = 'en' }) {
             <li key={field} className={`rail-notch ${status}`}>
               <span className="rail-mark" aria-hidden="true">{MARKS[status]}</span>
               <span className="rail-label">{t(lang, LABELS[field])}</span>
-              <span className="sr-only">{t(lang, `${status}State`)}</span>
+              <span className="rail-state">{t(lang, `${status}State`)}</span>
             </li>
           );
         })}

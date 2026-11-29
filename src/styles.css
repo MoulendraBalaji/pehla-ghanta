@@ -168,6 +168,18 @@ button:active { transform: scale(0.97); }
   text-decoration: underline;
   text-align: start;
 }
+.inline-link {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 3rem;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  color: var(--mint);
+  font-weight: 600;
+  text-decoration: none;
+}
 
 .actions, .demo-row, .quick-chips, .header-controls, .dictation-top, .heading-row {
   display: flex;
@@ -210,7 +222,7 @@ button:active { transform: scale(0.97); }
   border-radius: 999px;
   gap: var(--s1);
 }
-.segmented .segment { min-height: 2.75rem; padding: var(--s1) var(--s3); border: 0; border-radius: 999px; background: transparent; }
+.segmented .segment { min-height: 3rem; padding: var(--s1) var(--s3); border: 0; border-radius: 999px; background: transparent; }
 .segmented .segment.active { background: var(--night-3); color: var(--amber); }
 .header-controls { justify-content: space-between; }
 
@@ -609,8 +621,8 @@ textarea::placeholder, input::placeholder { color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -2,9 +2,10 @@
 // API is feature-checked because these are enhancements, not core functions.
 export function gentleBuzz() {
   try {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(12);
-    }
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    // Browsers block vibration without a real gesture; skip instead of logging.
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    navigator.vibrate(12);
   } catch {
     // Vibration is optional.
   }

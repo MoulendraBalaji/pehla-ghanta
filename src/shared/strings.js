@@ -1,5 +1,5 @@
 // Fixed UI copy. Templates below are hand-written, never AI-generated.
-import { UI_STRINGS } from '../uiStrings.js';
+import { UI_STRINGS } from './uiStrings.js';
 
 export const STRINGS = {
   en: {

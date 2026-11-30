@@ -158,7 +158,7 @@ export default function Countdown({ startedAt, lang = 'en', sound = false, toggl
   };
 
   return (
-    <section className="countdown" role="timer" aria-live="off" data-level={level} style={gaugeStyle}>
+    <section className="countdown" aria-label={t(lang, 'countdownLabel')} data-level={level} style={gaugeStyle}>
       <div className="gauge gauge-rail" aria-hidden="true">
         <div className="gauge-tube">
           <div className="gauge-fill"><Shimmer /></div>
@@ -175,7 +175,7 @@ export default function Countdown({ startedAt, lang = 'en', sound = false, toggl
           </div>
           <span className="status-dot" aria-hidden="true" />
           <span className="status-prefix">{t(lang, 'firstHour')}:</span>
-          <span className="countdown-value">
+          <span className="countdown-value" role="timer" aria-live="off">
             {remaining.expired ? (
               <span className="countdown-digits done">{t(lang, 'countdownDone')}</span>
             ) : (

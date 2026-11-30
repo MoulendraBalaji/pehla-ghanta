@@ -16,7 +16,7 @@ export default function Journey({ lang = 'en', fields, texts, ack = '', savedAck
           <span className="journey-num" aria-hidden="true">1</span>
           <div className="journey-body">
             <p>{t(lang, 'journeyCall')}</p>
-            <a className="secondary inline-link" href="tel:1930">1930</a>
+            <a className="secondary inline-link" href="tel:1930" aria-label={t(lang, 'call1930Bar')}>1930</a>
           </div>
         </li>
         <li className="journey-step">

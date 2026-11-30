@@ -55,7 +55,8 @@
   --shadow-lift: 0 8px 20px rgba(15, 23, 42, 0.12);
 
   --gutter: 16px;
-  --dock: 88px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --dock: calc(88px + var(--safe-bottom));
   --shell-width: 480px;
 
   --ease-pop: cubic-bezier(0.22, 1, 0.36, 1);
@@ -149,7 +150,13 @@ a { color: inherit; }
 
 /* Tactile, responsive physics for every actionable control. --------------- */
 button, .action-button, .portal-link, .quick-call, .call-bar {
-  transition: all var(--d2) var(--ease-pop);
+  transition:
+    transform var(--d2) var(--ease-pop),
+    box-shadow var(--d2) var(--ease-pop),
+    background-color var(--d2) var(--ease-pop),
+    border-color var(--d2) var(--ease-pop),
+    color var(--d2) var(--ease-pop),
+    filter var(--d2) var(--ease-pop);
 }
 button:hover:not(:disabled), .action-button:hover, .portal-link:hover, .quick-call:hover {
   transform: translateY(-1px);
@@ -1042,7 +1049,7 @@ h3 {
 .call-bar {
   position: fixed;
   left: 50%;
-  bottom: 16px;
+  bottom: calc(16px + var(--safe-bottom));
   z-index: 30;
   display: inline-flex;
   align-items: center;
@@ -1178,7 +1185,7 @@ input:focus { outline: 0; border-color: var(--accent); }
   .flow-strip { max-width: 560px; }
   .question { font-size: 1.5rem; }
   .call-bar {
-    bottom: 20px;
+    bottom: calc(20px + var(--safe-bottom));
     min-height: 60px;
     padding: 0 24px;
     border-radius: var(--radius-pill);

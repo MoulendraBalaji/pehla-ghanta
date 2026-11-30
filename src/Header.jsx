@@ -3,7 +3,7 @@ import React from 'react';
 import { enabledLanguages } from './features.js';
 import { t } from './shared/strings.js';
 
-const NAMES = { en: 'EN', hi: 'हिं', te: 'తె', ta: 'தமி' };
+const NAMES = { en: 'EN', hi: 'हिं', te: 'తె', ta: 'தமிழ்' };
 
 export default function Header({ lang, setLang, scale, cycleScale, quiet, toggleQuiet }) {
   return (

@@ -173,21 +173,33 @@ html[data-scale='136'] { font-size: 136%; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; min-height: 100%; }
+html { background-color: var(--canvas); }
 
 body {
+  position: relative;
+  min-height: 100dvh;
+  background: transparent;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
   background-color: var(--canvas);
   /* Static backdrop: two low-contrast radial blobs, no drifting atmosphere. */
   background-image:
     radial-gradient(circle at 12% 12%, rgba(219, 234, 254, 0.55), transparent 34rem),
     radial-gradient(circle at 88% 86%, rgba(204, 251, 241, 0.38), transparent 36rem);
   background-repeat: no-repeat;
-  background-attachment: fixed;
-  font-size: 1.0625rem;
-  line-height: 1.55;
-  -webkit-text-size-adjust: 100%;
+  background-position: center top;
+  background-size: cover;
   transition: background-color var(--d2) var(--ease-pop);
 }
-html[data-quiet='true'] body {
+html[data-quiet='true'] body::before {
   background-image:
     radial-gradient(circle at 12% 12%, rgba(30, 58, 138, 0.28), transparent 34rem),
     radial-gradient(circle at 88% 86%, rgba(15, 118, 110, 0.22), transparent 36rem);

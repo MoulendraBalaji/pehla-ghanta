@@ -58,7 +58,7 @@ docker compose up --build                 # http://localhost:3000
 docker compose down
 ```
 
-No `.env` file, API key, or build step is needed. Compose builds a multi-stage `node:20-alpine` image with `npm ci`, builds the Vite bundle, and copies only production dependencies plus `src/shared` into a non-root runtime image. UI copy therefore lives in `src/shared/uiStrings.js` (re-exported from `src/uiStrings.js`) so it is present in the container.
+No `.env` file, API key, or build step is needed. Compose builds a multi-stage `node:22-alpine` image with `npm ci`, builds the Vite bundle, and copies only production dependencies plus `src/shared` into a non-root runtime image. UI copy therefore lives in `src/shared/uiStrings.js` (re-exported from `src/uiStrings.js`) so it is present in the container.
 
 ### Production locally
 
@@ -67,7 +67,7 @@ npm run build
 npm start                                 # serves dist/ on http://localhost:3000
 ```
 
-`npm test` runs the vitest suite. Node 20 is required (`engines: >=20 <21`).
+`npm test` runs the vitest suite. Node 20 or newer is required (`engines: >=20`); CI and Docker use Node 22.
 
 ---
 

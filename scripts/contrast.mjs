@@ -26,6 +26,18 @@ const day = {
   warningWash: '#FFFBEB',
 };
 
+// Translucent glass tokens are composited over the canvas before measuring.
+const glassDay = {
+  surface: { color: [255, 255, 255], alpha: 0.78 },
+  row: { color: [255, 255, 255], alpha: 0.68 },
+  danger: { color: [185, 28, 28], alpha: 0.96 },
+};
+const glassNight = {
+  surface: { color: [30, 41, 59], alpha: 0.88 },
+  row: { color: [30, 41, 59], alpha: 0.82 },
+  danger: { color: [248, 113, 113], alpha: 0.96 },
+};
+
 const night = {
   canvas: '#0B1120',
   surface: '#1E293B',
@@ -87,6 +99,22 @@ const pairs = [
   ['quiet green / green wash', night.success, night.successWash],
   ['quiet canvas / green', night.onSuccess, night.success],
   ['quiet warning / warning wash', night.warning, night.warningWash],
+
+  ['day ink / glass surface', day.ink, composite(glassDay.surface, day.canvas)],
+  ['day ink-2 / glass surface', day.ink2, composite(glassDay.surface, day.canvas)],
+  ['day ink-3 / glass surface', day.ink3, composite(glassDay.surface, day.canvas)],
+  ['day ink / glass row', day.ink, composite(glassDay.row, day.canvas)],
+  ['day ink-2 / glass row', day.ink2, composite(glassDay.row, day.canvas)],
+  ['day ink-3 / glass row', day.ink3, composite(glassDay.row, day.canvas)],
+  ['day white / glass danger', day.onDanger, composite(glassDay.danger, day.canvas)],
+
+  ['quiet ink / dark glass surface', night.ink, composite(glassNight.surface, night.canvas)],
+  ['quiet ink-2 / dark glass surface', night.ink2, composite(glassNight.surface, night.canvas)],
+  ['quiet ink-3 / dark glass surface', night.ink3, composite(glassNight.surface, night.canvas)],
+  ['quiet ink / dark glass row', night.ink, composite(glassNight.row, night.canvas)],
+  ['quiet ink-2 / dark glass row', night.ink2, composite(glassNight.row, night.canvas)],
+  ['quiet ink-3 / dark glass row', night.ink3, composite(glassNight.row, night.canvas)],
+  ['quiet canvas / glass danger', night.onDanger, composite(glassNight.danger, night.canvas)],
 ];
 
 const AA_NORMAL = 4.5;
@@ -95,6 +123,12 @@ const AA_LARGE = 3.0;
 function channels(hex) {
   const value = hex.replace('#', '');
   return [0, 2, 4].map((start) => Number.parseInt(value.slice(start, start + 2), 16));
+}
+
+function composite({ color, alpha }, backdrop) {
+  const base = channels(backdrop);
+  const mixed = color.map((channel, index) => Math.round(channel * alpha + base[index] * (1 - alpha)));
+  return `#${mixed.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 }
 
 function relativeLuminance(hex) {

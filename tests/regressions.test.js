@@ -160,3 +160,28 @@ describe('quick chips do not auto-send', () => {
     expect(zone).not.toContain('mic-waves');
   });
 });
+
+describe('restrained glass layer', () => {
+  const SRC = fileURLToPath(new URL('../src', import.meta.url));
+  const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+  it('keeps backdrop-filter out of the minimal layer', () => {
+    const minimal = fs.readFileSync(path.join(SRC, 'minimal.css'), 'utf8');
+    expect(minimal).not.toMatch(/backdrop-filter/i);
+  });
+
+  it('declares shared tokens, a static backdrop, @supports and reduced transparency', () => {
+    const styles = fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8');
+    expect(styles).toContain('--glass-surface:');
+    expect(styles).toContain('--glass-blur:');
+    expect(styles).toContain('@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))');
+    expect(styles).toContain('@media (prefers-reduced-transparency: reduce)');
+    expect(styles.match(/radial-gradient\(/g)).toHaveLength(4);
+  });
+
+  it('ships a built-CSS glass budget guard', () => {
+    const script = fs.readFileSync(path.join(ROOT, 'scripts', 'glass-budget.mjs'), 'utf8');
+    expect(script).toContain('const BUDGET = 8;');
+    expect(script).toContain('minimal.css backdrop-filter references');
+  });
+});

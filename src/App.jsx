@@ -164,8 +164,7 @@ export default function App() {
   }, [quiet]);
 
   useEffect(() => {
-    if (lang === 'te') loadLanguageFont('te').catch(() => {});
-    if (lang === 'ta') loadLanguageFont('ta').catch(() => {});
+    loadLanguageFont(lang).catch(() => {});
   }, [lang]);
 
   useEffect(() => {
@@ -531,7 +530,8 @@ export default function App() {
                 <section className="landing-copy">
                   <h1 ref={headingRef} tabIndex={-1} className="screen-title">{headingText}</h1>
                   <p className="hero-copy">{t(lang, 'productFrame')}</p>
-                  <p className="sr-only">{t(lang, 'frameNote')}</p>
+                  <p className="frame-note">{t(lang, 'frameNote')}</p>
+                  <p className="fineprint">{t(lang, 'noRecovery')}</p>
                   <section className="flow-strip" aria-label={t(lang, 'howItWorks')}>
                     <div className="flow-step"><span className="flow-number">1</span><span>{t(lang, 'stepSpeak')}</span></div>
                     <div className="flow-step"><span className="flow-number">2</span><span>{t(lang, 'stepCheck')}</span></div>
@@ -777,8 +777,6 @@ export default function App() {
 
         <footer className="footer">
           <p className="footer-note">{t(lang, storageOk ? 'trustNote' : 'savedFallback')}</p>
-          <p className="sr-only">{t(lang, 'noRecovery')}</p>
-          <p className="fineprint" hidden>{t(lang, 'cannotFreeze')}</p>
           {features.llm && <p className="sr-only">{t(lang, 'llmNote')}</p>}
         </footer>
 

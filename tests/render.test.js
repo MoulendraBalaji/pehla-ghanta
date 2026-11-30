@@ -49,7 +49,6 @@ describe('server-rendered UI', () => {
     expect(html).toContain(STRINGS.en.startCase);
     expect(html).not.toContain('<textarea');
     expect(html).toContain(STRINGS.en.noRecovery);
-    expect(html).toContain(STRINGS.en.cannotFreeze);
     expect(html).not.toMatch(/guarantee|will recover|refund assured/i);
   });
 
@@ -82,11 +81,11 @@ describe('server-rendered UI', () => {
     }
   });
 
-  it('shows the freeze limit once at the top of the documents screen', () => {
+  it('shows the freeze limit once, visibly, on the documents screen', () => {
     const html = renderApp('RESULTS');
     expect(html).toContain(`<p class="hint">${STRINGS.en.cannotFreeze}</p>`);
-    expect(html.match(/We cannot freeze money/g)).toHaveLength(2);
-    expect(html).toMatch(/class="fineprint" hidden=""/);
+    expect(html.match(/We cannot freeze money/g)).toHaveLength(1);
+    expect(html).not.toMatch(/class="fineprint" hidden=""/);
   });
 
   it('renders report cards with extra payments and no recovery promises', () => {

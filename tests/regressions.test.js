@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { extractAmount, extractFacts, extractIds, extractTime, redact } from '../src/shared/engine.js';
 import { createInitialState, dialogueReducer } from '../src/shared/dialogue.js';
+import { STRINGS } from '../src/shared/strings.js';
 
 // IST 15:30 on 30 Nov 2026
 const NOW = new Date('2026-11-30T10:00:00Z');
@@ -218,5 +219,73 @@ describe('opt-in motion', () => {
   it('staggers highlight tokens by 20ms', () => {
     const zone = fs.readFileSync(path.join(SRC, 'DictationZone.jsx'), 'utf8');
     expect(zone).toContain('animationDelay: `${index * 20}ms`');
+  });
+});
+
+describe('copy and typography', () => {
+  const SRC = fileURLToPath(new URL('../src', import.meta.url));
+  const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+  it('uses one UPI reference term across every language', () => {
+    for (const lang of ['en', 'hi', 'te', 'ta']) {
+      expect(STRINGS[lang].stepUtr).toMatch(/UPI|UPI संदर्भ/);
+      expect(STRINGS[lang].stepUtr).not.toContain('UTR');
+      expect(STRINGS[lang].tipUtr).not.toContain('UTR');
+      expect(STRINGS[lang].tipUtr).toMatch(/UPI/);
+    }
+  });
+
+  it('has no emoji glyphs, double spaces or straight apostrophes in copy', () => {
+    for (const table of Object.values(STRINGS)) {
+      for (const [key, value] of Object.entries(table)) {
+        expect(value, `${key} has a double space`).not.toMatch(/\s{2}/);
+        expect(value, `${key} has an emoji glyph`).not.toMatch(/[⚠✓]/);
+        expect(value, `${key} has a straight apostrophe`).not.toMatch(/[A-Za-z]'[A-Za-z]/);
+      }
+    }
+  });
+
+  it('uses sentence case for action labels', () => {
+    expect(STRINGS.en.firstHour).toBe('First 3 hours');
+    expect(STRINGS.en.step1Title).toBe('1. Call 1930 with this script');
+    expect(STRINGS.en.generateReports).toBe('Generate my 3 action reports →');
+    expect(STRINGS.en.copyBank).toBe('Copy bank message');
+    expect(STRINGS.en.copyComplaint).toBe('Copy English complaint');
+    expect(STRINGS.en.recoveryWarning).not.toMatch(/[⚠✓]/);
+  });
+
+  it('shows the safety notes instead of hiding them in the footer', () => {
+    const app = fs.readFileSync(path.join(SRC, 'App.jsx'), 'utf8');
+    expect(app).toContain('<p className="frame-note">{t(lang, \'frameNote\')}</p>');
+    expect(app).toContain('<p className="fineprint">{t(lang, \'noRecovery\')}</p>');
+    expect(app).toContain('<p className="hint">{t(lang, \'cannotFreeze\')}</p>');
+    expect(app).not.toContain('className="sr-only">{t(lang, \'noRecovery\')}');
+    expect(app).not.toContain('className="fineprint" hidden>');
+  });
+
+  it('preloads only two fonts and loads Hindi Devanagari on demand', () => {
+    const fonts = fs.readFileSync(path.join(SRC, 'fonts.js'), 'utf8');
+    expect(fonts.match(/link\.rel = 'preload'/g)).toHaveLength(1);
+    expect(fonts.match(/\['Plus Jakarta Sans 700'|\['Noto Sans 400 Latin'/g)).toHaveLength(2);
+    expect(fonts).toContain("import('@fontsource/noto-sans/devanagari-400.css')");
+    expect(fonts).toContain("import('@fontsource/noto-sans/devanagari-600.css')");
+    expect(fonts).not.toContain('font-display:optional');
+  });
+
+  it('ships metric-adjusted fallbacks, one card pad and Hindi line height', () => {
+    const styles = fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8');
+    expect(styles).toMatch(/font-family: 'Jakarta Fallback'[\s\S]*size-adjust:[\s\S]*ascent-override:/);
+    expect(styles).toMatch(/font-family: 'Noto Fallback'[\s\S]*size-adjust:[\s\S]*ascent-override:/);
+    expect(styles).toContain("--section-gap: 24px");
+    expect(styles).toContain("--card-pad: 20px");
+    expect(styles).toContain("[lang='hi']");
+    expect(styles).toContain("line-height: 1.75");
+    expect(styles).toMatch(/@media \(max-width: 359px\) \{\s*:root \{ --card-pad: 16px; \}/);
+  });
+
+  it('does not depend on the removed display fonts', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    expect(pkg.dependencies['@fontsource/teko']).toBeUndefined();
+    expect(pkg.dependencies['@fontsource/hind']).toBeUndefined();
   });
 });

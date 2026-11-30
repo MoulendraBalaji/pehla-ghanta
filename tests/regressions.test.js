@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractAmount, extractFacts, extractIds, extractTime, redact } from '../src/shared/engine.js';
+import { createInitialState, dialogueReducer } from '../src/shared/dialogue.js';
 
 // IST 15:30 on 30 Nov 2026
 const NOW = new Date('2026-11-30T10:00:00Z');
@@ -95,5 +96,46 @@ describe('postal PIN codes are not secrets', () => {
   it('keeps "pin code 560001" and "पिन कोड 560001"', () => {
     expect(redact('pin code 560001').text).toBe('pin code 560001');
     expect(redact('पिन कोड 560001').text).toBe('पिन कोड 560001');
+  });
+});
+
+describe('spaced secrets and Aadhaar scrubbing', () => {
+  it('redacts spaced OTP digits and never reads them as an amount', () => {
+    expect(redact('mera otp 99 88 77').text).not.toContain('99 88 77');
+    const facts = extractFacts('mera otp 99 88 77', { now: NOW });
+    expect(facts.safeText).not.toContain('99 88 77');
+    expect(facts.fields.amount).toBeNull();
+  });
+
+  it('removes an Aadhaar number from safeText while keeping the warning', () => {
+    const facts = extractFacts('aadhaar 123456789012', { now: NOW });
+    expect(facts.warnings).toContain('aadhaar_ignored');
+    expect(facts.safeText).not.toContain('123456789012');
+    expect(facts.fields.ref).toBeNull();
+  });
+
+  it('does not store a discarded Aadhaar number through the short-answer fallback', () => {
+    const facts = extractFacts('aadhaar 123456789012', { now: NOW });
+    const state = { ...createInitialState(1000), phase: 'ASK', current: 'ref' };
+    const next = dialogueReducer(state, {
+      type: 'STORY',
+      text: facts.safeText,
+      facts: facts.fields,
+      warnings: facts.warnings,
+      redacted: facts.redacted,
+      now: NOW,
+    });
+    expect(next.fields.ref).toBeNull();
+  });
+});
+
+describe('restored payment state', () => {
+  it('drops malformed payment entries instead of crashing the renderer', () => {
+    const state = createInitialState(1000, {
+      phase: 'CONFIRM',
+      payments: [null, {}, { amount: 'x' }, { amount: 500 }, { id: 7, amount: '250' }],
+    });
+    expect(state.payments).toEqual([{ id: 3, amount: 500 }, { id: 7, amount: 250 }]);
+    expect(state.payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0)).toBe(750);
   });
 });

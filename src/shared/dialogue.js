@@ -55,6 +55,16 @@ function looksLikeRef(value, raw) {
     && raw.split(/\s+/).length <= 4;
 }
 
+function normalizePayments(saved) {
+  if (!Array.isArray(saved)) return [];
+  return saved
+    .map((payment, index) => ({ payment, index }))
+    .filter(({ payment }) => payment && typeof payment === 'object'
+      && Number.isFinite(Number(payment.amount)) && Number(payment.amount) >= 0)
+    .slice(0, 10)
+    .map(({ payment, index }) => ({ id: payment.id ?? index, amount: Number(payment.amount) }));
+}
+
 export function createInitialState(startedAt = Date.now(), saved = null) {
   const base = {
     phase: 'GREET',
@@ -74,7 +84,7 @@ export function createInitialState(startedAt = Date.now(), saved = null) {
     current: FIELD_ORDER.includes(saved.current) ? saved.current : firstMissing(saved.fields || base.fields),
     warnings: Array.isArray(saved.warnings) ? [...new Set(saved.warnings)] : [],
     redacted: Boolean(saved.redacted),
-    payments: Array.isArray(saved.payments) ? saved.payments.slice(0, 10) : [],
+    payments: normalizePayments(saved.payments),
   };
 }
 
@@ -111,6 +121,8 @@ export function dialogueReducer(state, action) {
       const safe = rawText ? redact(rawText) : { text: rawText, changed: false, warnings: [] };
       const safeText = tidy(safe.text);
       const shortAnswer = safeText.split(/\s+/).length <= 6;
+      const blockedAadhaar = warnings.includes('aadhaar_ignored')
+        && /(?<!\d)(?:\d[\s-]*){12}(?!\d)/.test(safeText);
 
       if (safe.changed || action.redacted) redacted = true;
       if (safe.changed) {
@@ -146,7 +158,7 @@ export function dialogueReducer(state, action) {
       // them: "Saraswat Co-operative Bank", "morning around eight", or an
       // alphanumeric transaction reference are all valid answers. Long rambles
       // are not stored, so the same question is asked again.
-      if (target && safeText && shortAnswer) {
+      if (target && safeText && shortAnswer && !blockedAadhaar) {
         const missing = fields[target] === null || fields[target] === undefined || fields[target] === '';
         if (missing) {
           if (target === 'when') {
@@ -161,7 +173,7 @@ export function dialogueReducer(state, action) {
             fields[target] = safeText;
           }
         }
-        if (target === 'ref') {
+        if (!blockedAadhaar && target === 'ref') {
           const refValue = tidyRef(safeText);
           if (looksLikeRef(refValue, safeText)) fields.ref = refValue;
         }
@@ -180,7 +192,7 @@ export function dialogueReducer(state, action) {
     case 'ADD_PAYMENT':
       return {
         ...state,
-        payments: [...state.payments, action.payment].slice(0, 10),
+        payments: normalizePayments([...state.payments, action.payment]),
       };
 
     case 'RESET':

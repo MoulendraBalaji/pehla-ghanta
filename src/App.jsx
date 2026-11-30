@@ -571,8 +571,8 @@ export default function App() {
                     {t(lang, 'questionPrefix')}{FIELD_ORDER.indexOf(state.current) + 1}{t(lang, 'questionSuffix')}
                   </span>
                   {!quiet && features.quietMode && (
-                    <button type="button" className="speaker" onClick={readAloud} aria-label={t(lang, 'readQuestion')}>
-                      {t(lang, 'readAloud')}
+                    <button type="button" className="speaker" onClick={readAloud} aria-label={t(lang, reading ? 'stopReading' : 'readQuestion')}>
+                      {t(lang, reading ? 'stopReading' : 'readAloud')}
                     </button>
                   )}
                 </div>
@@ -644,35 +644,41 @@ export default function App() {
                 {features.multiPayment && (
                   <section className="card compact-card">
                     <p>{t(lang, 'morePayments')}</p>
-                    {!paymentAsked && !paymentDeclined && (
-                      <div className="actions">
-                        <button type="button" className="secondary" onClick={() => { setPaymentAsked(true); setPaymentDeclined(false); }}>
-                          {t(lang, 'yes')}
-                        </button>
-                        <button type="button" className="secondary" onClick={() => { setPaymentAsked(false); setPaymentDeclined(true); }}>
-                          {t(lang, 'no')}
-                        </button>
-                      </div>
+                    {state.payments.length >= 10 ? (
+                      <p>{t(lang, 'maxPayments')}</p>
+                    ) : (
+                      <>
+                        {!paymentAsked && !paymentDeclined && (
+                          <div className="actions">
+                            <button type="button" className="secondary" onClick={() => { setPaymentAsked(true); setPaymentDeclined(false); }}>
+                              {t(lang, 'yes')}
+                            </button>
+                            <button type="button" className="secondary" onClick={() => { setPaymentAsked(false); setPaymentDeclined(true); }}>
+                              {t(lang, 'no')}
+                            </button>
+                          </div>
+                        )}
+                        {!paymentAsked && paymentDeclined && (
+                          <p className="payment-declined">
+                            {t(lang, 'noMorePayments')}{' '}
+                            <button type="button" className="link" onClick={() => setPaymentDeclined(false)}>{t(lang, 'change')}</button>
+                          </p>
+                        )}
+                        {paymentAsked && (
+                          <div className="actions">
+                            <input
+                              value={paymentInput}
+                              onChange={(event) => setPaymentInput(event.target.value)}
+                              placeholder={t(lang, 'amountQuestion')}
+                              aria-label={t(lang, 'amountQuestion')}
+                              inputMode="numeric"
+                              enterKeyHint="done"
+                            />
+                            <button type="button" className="secondary" onClick={addPayment}>{t(lang, 'addPayment')}</button>
+                          </div>
+                        )}
+                      </>
                     )}
-                    {!paymentAsked && paymentDeclined && (
-                      <p className="payment-declined">
-                        {t(lang, 'noMorePayments')}{' '}
-                        <button type="button" className="link" onClick={() => setPaymentDeclined(false)}>{t(lang, 'change')}</button>
-                      </p>
-                    )}
-                    {paymentAsked && state.payments.length < 10 ? (
-                      <div className="actions">
-                        <input
-                          value={paymentInput}
-                          onChange={(event) => setPaymentInput(event.target.value)}
-                          placeholder={t(lang, 'amountQuestion')}
-                          aria-label={t(lang, 'amountQuestion')}
-                          inputMode="numeric"
-                          enterKeyHint="done"
-                        />
-                        <button type="button" className="secondary" onClick={addPayment}>{t(lang, 'addPayment')}</button>
-                      </div>
-                    ) : <p>{t(lang, 'maxPayments')}</p>}
                     {state.payments.length > 0 && (
                       <>
                         <ul className="payment-list tabular">

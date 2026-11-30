@@ -272,6 +272,25 @@ function lastMatchEnd(text, pattern) {
   return end;
 }
 
+export function scrubAadhaar(input = '') {
+  const text = normalize(input);
+  let changed = false;
+  const cleaned = text.replace(/(?<!\d)(\d(?:[\s-]*\d){11})(?!\d)/g, (all, digits, offset) => {
+    const start = offset + all.indexOf(digits);
+    const context = text.slice(Math.max(0, start - 45), Math.min(text.length, start + digits.length + 45));
+    if (!AADHAAR_WORDS.test(context)) return all;
+    const before = text.slice(0, start);
+    const aadhaarEnd = lastMatchEnd(before, AADHAAR_WORDS);
+    const refEnd = lastMatchEnd(before, REF_WORDS);
+    const aadhaarLabels = aadhaarEnd >= 0 && start - aadhaarEnd <= 12;
+    const refLabels = refEnd > aadhaarEnd && start - refEnd <= 20;
+    if (!aadhaarLabels && refLabels) return all;
+    changed = true;
+    return '[REDACTED]';
+  });
+  return { text: cleaned.trim(), changed };
+}
+
 export function extractIds(input) {
   const text = collapseDigitGroups(normalize(input).toLowerCase());
   const result = { ref: null, phone: null, upiId: null, discardedAadhaar: false };
@@ -400,7 +419,7 @@ export function detectScamType(input) {
 // A spoken OTP is often separated from its number by filler words. This pass
 // runs before the card pattern, but skips currency-attached numbers so an
 // amount like "5000 rupees" is not mistaken for a secret.
-const looseOtp = /((?<![\p{L}\p{M}])(?:otp|one time password|ओटीपी)(?![\p{L}\p{M}])[^\d]{0,40}?)(?<![\p{L}\p{M}])(\d{3,12})(?!\d)(?!\s*(?:₹|rs\.?|rupees?|रुपये?|रु\.?))/giu;
+const looseOtp = /((?<![\p{L}\p{M}])(?:otp|one time password|ओटीपी)(?![\p{L}\p{M}])[^\d]{0,40}?)(?<![\p{L}\p{M}])(\d(?:[\s-]*\d){2,11})(?!\d)(?!\s*(?:₹|rs\.?|rupees?|रुपये?|रु\.?))/giu;
 
 const DIGIT_WORD = '(?:zero|one|two|three|four|five|six|seven|eight|nine|shunya|ek|do|teen|chaar|char|paanch|panch|chhe|chheh|saat|aath|nau|शून्य|एक|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ)';
 const spokenSecret = new RegExp(
@@ -412,7 +431,7 @@ export function redact(input = '') {
   let text = normalize(input);
   let changed = false;
   const warnings = [];
-  const otpPattern = /(^|[\s,;:])(otp|one time password|verification code|passcode|password|(?<!\bpin\s)code|pin|cvv|ओटीपी|(?<!पिन\s)कोड|पासवर्ड|पिन|सीवीवी)([\s:=]*(?:is|है)?[\s:=]*)(\d{3,12})(?!\d)/gi;
+  const otpPattern = /(^|[\s,;:])(otp|one time password|verification code|passcode|password|(?<!\bpin\s)code|pin|cvv|ओटीपी|(?<!पिन\s)कोड|पासवर्ड|पिन|सीवीवी)([\s:=]*(?:is|है)?[\s:=]*)(\d(?:[\s-]*\d){2,11})(?!\d)(?!\s*(?:₹|rs\.?|rupees?|रुपये?|रु\.?))/gi;
   text = text.replace(otpPattern, (_all, prefix, keyword) => {
     changed = true;
     return `${prefix}${keyword} [REDACTED]`;
@@ -441,7 +460,9 @@ export function redact(input = '') {
 
 export function extractFacts(input, { now = new Date() } = {}) {
   const safe = redact(input);
-  const text = safe.text;
+  const beforeScrub = extractIds(safe.text);
+  const scrubbed = beforeScrub.discardedAadhaar ? scrubAadhaar(safe.text) : { text: safe.text, changed: false };
+  const text = scrubbed.text;
   const ids = extractIds(text);
   const fields = {
     amount: extractAmount(text),
@@ -452,11 +473,11 @@ export function extractFacts(input, { now = new Date() } = {}) {
     scamType: detectScamType(text),
   };
   const warnings = [...safe.warnings];
-  if (ids.discardedAadhaar) warnings.push('aadhaar_ignored');
+  if (beforeScrub.discardedAadhaar || scrubbed.changed) warnings.push('aadhaar_ignored');
   return {
     fields,
     warnings,
-    redacted: safe.changed,
+    redacted: safe.changed || scrubbed.changed,
     safeText: text,
     evidence: { upiId: ids.upiId, phone: ids.phone },
   };

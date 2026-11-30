@@ -4,8 +4,8 @@ import { t } from './shared/strings.js';
 import { copyText, speakText } from './speech.js';
 import { gentleBuzz, playConfirmationSound } from './feedback.js';
 
-function CopyButton({ text, label, copiedLabel, lang, silent, sound, className = '' }) {
-  const [copied, setCopied] = useState(false);
+function CopyButton({ text, label, lang, silent, sound, className = '' }) {
+  const [status, setStatus] = useState('idle');
   const timer = useRef(null);
 
   useEffect(() => () => {
@@ -23,25 +23,26 @@ function CopyButton({ text, label, copiedLabel, lang, silent, sound, className =
     } catch {
       ok = false;
     }
-    if (!ok) return;
-    setCopied(true);
-    if (!silent) gentleBuzz();
-    playConfirmationSound(sound && ok, silent);
+    setStatus(ok ? 'copied' : 'failed');
+    if (ok) {
+      if (!silent) gentleBuzz();
+      playConfirmationSound(sound && ok, silent);
+    }
     try {
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopied(false), 3000);
+      timer.current = window.setTimeout(() => setStatus('idle'), 3000);
     } catch {
-      setCopied(false);
+      setStatus('idle');
     }
   };
 
   return (
     <button
       type="button"
-      className={`action-button copy-button${copied ? ' copied' : ''} ${className}`}
+      className={`action-button copy-button${status === 'copied' ? ' copied' : ''} ${className}`}
       onClick={handleCopy}
     >
-      {copied ? `✓ ${t(lang, 'copied')}` : label}
+      {status === 'copied' ? `✓ ${t(lang, 'copied')}` : status === 'failed' ? t(lang, 'copyFailed') : label}
     </button>
   );
 }
@@ -97,7 +98,15 @@ export default function ResultsPanel({ fields, lang = 'en', payments = [], silen
                 {t(lang, reading ? 'stopReading' : 'readScript')}
               </button>
             )}
-            <a className="action-button btn-crimson" href="tel:1930">{t(lang, 'call1930')}</a>
+            <a className={`action-button btn-crimson${silent ? ' full-width' : ''}`} href="tel:1930">{t(lang, 'call1930')}</a>
+            <CopyButton
+              text={texts.call1930}
+              label={t(lang, 'copy')}
+              lang={lang}
+              silent={silent}
+              sound={sound}
+              className="secondary full-width"
+            />
           </div>
           {noVoice && <p className="notice">{t(lang, 'noVoice')}</p>}
         </article>

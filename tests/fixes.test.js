@@ -387,4 +387,12 @@ describe('Round 2 Phase 5: engine context fixes', () => {
     expect(facts.fields.ref).toBe('412345678901');
     expect(facts.fields.scammer).toBe('9876543210');
   });
+
+  it('localizes relative time labels in Hindi scripts while keeping the portal complaint in English', () => {
+    const hiTexts = composeAll({ ...reportFields, when: { label: '20 minutes ago', at: '2026-11-28T09:40:00.000Z' } }, 'hi');
+    expect(hiTexts.call1930).toContain('20 मिनट पहले (लगभग 3:10 PM IST)');
+    expect(hiTexts.bankFreeze).toContain('20 मिनट पहले');
+    expect(hiTexts.summary).toContain('20 मिनट पहले (लगभग 3:10 PM IST)');
+    expect(hiTexts.portalComplaint).toContain('20 minutes ago (about 3:10 PM IST)');
+  });
 });

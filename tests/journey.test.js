@@ -36,4 +36,13 @@ describe('journey acknowledgement', () => {
     expect(html).not.toContain(STRINGS.en.ackLengthWarning);
     expect(html).not.toMatch(/<input[^>]*disabled/);
   });
+
+  it('does not repeat step 4/5 text on buttons or print a stray bank line', () => {
+    const html = render('12345678901234', '12345678901234');
+    expect(html).toContain(STRINGS.en.markPortalDone);
+    expect(html).toContain(STRINGS.en.markPoliceDone);
+    expect(html.split(STRINGS.en.journeyPortal)).toHaveLength(2);
+    expect(html.split(STRINGS.en.journeyPolice)).toHaveLength(2);
+    expect(html).not.toContain(STRINGS.en.bankQuestion);
+  });
 });

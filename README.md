@@ -1,5 +1,7 @@
 # Pehla Ghanta
 
+**Live web app:** https://pehla-ghanta-ruby.vercel.app
+
 **Theme: Everyday access for all.** UPI made paying easy for everyone. Pehla Ghanta makes recovering from a scam just as easy: speak what happened and get your report ready in minutes.
 
 **First screen headline (en):** “Scammed just now? Speak what happened.”
@@ -309,7 +311,7 @@ All are optional; the app starts with none. The server reads **process environme
 
 The legacy adapter has a 6-second timeout, accepts only a strict zod patch, refuses digit runs absent from the transcript, never fills `amount` or `when`, never overwrites an engine-found field, and silently falls back to engine output on failure. It is not used by the UI.
 
-`docker-compose.yml` does not forward keys, so `/api/gemini-status` reports `no_key` under Compose. A fresh clone needs no `.env`.
+`docker-compose.yml` forwards `LLM_API_KEY`, `LLM_ENDPOINT`, and `LLM_MODEL` (defaulting to empty), though not `GEMINI_API_KEY`, so `/api/gemini-status` reports `no_key` under Compose. A fresh clone needs no `.env`.
 
 ---
 
@@ -382,8 +384,8 @@ The old `kill-ai-slop` scanner is not available in this tree because its directo
 
 | Budget | Measured at final commit |
 | --- | --- |
-| Initial JS ≤ 150 kB gzip | **94.41 kB gzip** (298.99 kB raw) |
-| Initial CSS ≤ 40 kB gzip | **7.88 kB gzip** main (37.72 kB raw) + ≈0.87 kB lazy chunks |
+| Initial JS ≤ 150 kB gzip | **94.85 kB gzip** (300.56 kB raw) |
+| Initial CSS ≤ 40 kB gzip | **8.13 kB gzip** main (39.10 kB raw) + ≈0.87 kB lazy chunks |
 | Responsive | No horizontal scroll or clipped text at 11 widths in both orientations |
 | Console/network | Zero errors in the final CDP audit |
 
@@ -395,7 +397,7 @@ The old `kill-ai-slop` scanner is not available in this tree because its directo
 
 ```bash
 npm ci                           # install from package-lock.json
-npm test                         # 148 tests across 15 files
+npm test                         # 151 tests across 15 files
 npm run build                    # production bundle + gzip sizes
 node scripts/contrast.mjs        # 36/36 AA normal pairs
 git diff --check                 # clean
@@ -431,7 +433,7 @@ bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 
 **Verified in the final pass**
 
-- Clean install from `package-lock.json`; 148 tests; production build; 36 contrast pairs; clean `git diff --check`.
+- Clean install from `package-lock.json`; 151 tests; production build; 36 contrast pairs; clean `git diff --check`.
 - The static contracts for safe-area wiring, explicit transitions, exact English headline and current UI copy.
 - The 322-check CDP matrix above, including all listed widths, both orientations, the enabled default languages, and the complete workflow.
 - Aadhaar digits never appear in the rendered UI after a redaction attempt; malformed saved payments do not crash results.

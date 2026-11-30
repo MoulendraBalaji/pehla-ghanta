@@ -56,7 +56,7 @@
 
   --gutter: 16px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --dock: calc(88px + var(--safe-bottom));
+  --dock: calc(92px + var(--safe-bottom));
   --shell-width: 480px;
 
   --ease-pop: cubic-bezier(0.22, 1, 0.36, 1);
@@ -499,7 +499,7 @@ h3 {
 @keyframes wave-a { from { transform: translateY(4px); } to { transform: translateY(-6px); } }
 @keyframes wave-b { from { transform: translateY(8px); } to { transform: translateY(-4px); } }
 
-.status-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.status-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px; min-width: 0; }
 .status-clock { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .status-dot {
   flex: none;
@@ -526,7 +526,7 @@ h3 {
 }
 .countdown-digits.done { font-family: var(--font-body); font-size: 0.75rem; }
 .countdown-seconds { opacity: 0.85; }
-.status-controls { display: flex; align-items: center; flex: none; gap: 6px; }
+.status-controls { display: flex; align-items: center; flex: none; gap: 6px; margin-left: auto; }
 .status-button {
   display: inline-flex;
   align-items: center;
@@ -1042,6 +1042,7 @@ h3 {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.journey-status { margin: 12px 0 0; font-size: 0.875rem; }
 
 /* Footer and floating helpline button ------------------------------------- */
 .footer { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border); }
@@ -1168,10 +1169,26 @@ input:focus { outline: 0; border-color: var(--accent); }
 
 /* Phone — keep the whole intake above the floating call button ----------- */
 @media (max-width: 639px) {
-  .screen { padding: 10px 0 16px; }
-  .question-card { padding: 16px; }
-  .question { margin: 12px 0 6px; font-size: 1.3125rem; }
-  .dictation-zone { gap: 10px; margin-top: 12px; }
+  .topbar { margin-top: 8px; }
+  .topbar-inner { min-height: 50px; }
+  .screen { padding: 8px 0 12px; }
+  .case-layout { gap: 10px; }
+  .case-status { padding: 10px 12px; gap: 8px; }
+  .status-row { gap: 6px 8px; }
+  .status-clock { gap: 6px; }
+  .status-dot { display: none; }
+  .status-prefix { font-size: 0.72rem; }
+  .countdown-value { font-size: 0.8125rem; }
+  .status-button { min-height: 44px; padding: 0 8px; font-size: 0.72rem; }
+  .rail-notch { min-height: 46px; padding: 4px 2px; }
+  .question-card { padding: 14px; }
+  .question { margin: 8px 0 4px; font-size: 1.25rem; }
+  .tip-panel { font-size: 0.875rem; line-height: 1.4; }
+  .dictation-zone { gap: 8px; margin-top: 8px; }
+  .tips-button, .toggle { min-height: 44px; }
+  .input-wrap textarea { min-height: 96px; padding: 10px 56px 52px 10px; }
+  .mic-button { right: 10px; bottom: 8px; }
+  .call-bar { min-height: 48px; padding: 8px 18px; }
 }
 
 /* Tablet — 720px container, compact top status strip --------------------- */
@@ -1286,24 +1303,37 @@ input:focus { outline: 0; border-color: var(--accent); }
   .timeline-section { margin-top: 28px; }
 }
 
+@media (max-width: 400px) {
+  .topbar-inner { padding: 4px 6px 4px 10px; gap: 6px; }
+  .brand { gap: 5px; }
+  .brand-icon { width: 18px; height: 18px; }
+  .wordmark { font-size: 0.72rem; letter-spacing: 0; }
+  .header-controls { gap: 4px; }
+  .segmented .segment { min-width: 32px; padding: 0 6px; min-height: 44px; }
+  .utility-pill { min-width: 40px; padding: 0 8px; min-height: 44px; font-size: 0.72rem; }
+}
+
 @media (max-width: 384px) {
-  .wordmark { font-size: 0.75rem; }
-  .segmented .segment { min-width: 34px; padding: 0 6px; }
-  .utility-pill { min-width: 40px; padding: 0 8px; }
   .status-button-label { display: none; }
   .status-button { padding: 0 8px; }
   .screen { padding-top: 4px; padding-bottom: 12px; }
   .question-card, .review-card { padding: 10px; }
   .question { margin: 4px 0 2px; font-size: 1.1875rem; }
   .tip-panel { font-size: 0.8125rem; line-height: 1.35; }
-  .dictation-zone { gap: 4px; margin-top: 6px; }
-  .input-wrap textarea { min-height: 92px; padding: 10px 52px 60px 10px; }
-  .chip { padding: 0 6px; font-size: 0.75rem; }
+  .dictation-zone { gap: 6px; margin-top: 6px; }
+  .input-wrap textarea { min-height: 88px; padding: 10px 52px 52px 10px; }
+  .chip { padding: 0 8px; font-size: 0.75rem; }
   .input-meta-hint { font-size: 0.6875rem; }
   .answer-actions, .card-actions { gap: 8px; }
   .answer-actions .primary, .answer-actions .secondary, .card-actions .action-button { min-height: 48px; }
   .review-action { width: 72px; }
   .edit-button { padding: 0 8px; }
+}
+
+@media (max-width: 350px) {
+  .wordmark { font-size: 0.65rem; }
+  .segmented .segment { min-width: 28px; padding: 0 5px; }
+  .utility-pill { min-width: 36px; padding: 0 6px; }
 }
 
 @media print {

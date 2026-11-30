@@ -73,5 +73,14 @@ body { font-size: 1.0625rem; line-height: 1.55; }
 .action-button, .chip { min-height: 52px; font-size: 1rem; box-shadow: none; }
 .full-cta { width: 100%; }
 
+@media (max-width: 639px) {
+  .question { font-size: 1.25rem; }
+  .question-card > .fineprint, .tip-panel { font-size: 0.875rem; }
+  .dictation-zone textarea { font-size: 1rem; min-height: 96px; }
+  .input-wrap textarea { padding-bottom: 52px; }
+  .chip { min-height: 44px; padding: 0 10px; font-size: 0.875rem; }
+  .answer-actions .primary, .answer-actions .secondary { min-height: 48px; font-size: 0.9375rem; }
+}
+
 /* Footer stays quiet */
 .footer-note { font-size: 0.875rem; }

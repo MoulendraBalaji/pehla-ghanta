@@ -1,4 +1,5 @@
 import { FIELD_ORDER } from './shared/schema.js';
+import { formatWhenValue } from './shared/compose.js';
 import { t } from './shared/strings.js';
 
 const LABEL_KEYS = Object.freeze({
@@ -12,7 +13,7 @@ const LABEL_KEYS = Object.freeze({
 export function stepValue(value, lang = 'en', field = '') {
   if (value === null || value === undefined || value === '') return t(lang, 'pending');
   if (value === 'pending') return t(lang, 'skippedState');
-  if (typeof value === 'object') return value.label || value.at || t(lang, 'pending');
+  if (typeof value === 'object') return formatWhenValue(value, lang);
   if (field === 'amount') return `₹${Number(value).toLocaleString('en-IN')}`;
   return String(value);
 }

@@ -91,9 +91,15 @@ export default function DictationZone({
           ref={inputRef}
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onKeyDown={(event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && value.trim() && !disabled) {
+              event.preventDefault();
+              onSubmit();
+            }
+          }}
           placeholder={t(lang, 'textPlaceholder')}
           aria-label={t(lang, 'storyPrompt')}
-          rows={5}
+          rows={3}
           spellCheck="false"
           disabled={disabled}
         />

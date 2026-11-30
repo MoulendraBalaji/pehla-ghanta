@@ -185,3 +185,38 @@ describe('restrained glass layer', () => {
     expect(script).toContain('minimal.css backdrop-filter references');
   });
 });
+
+describe('opt-in motion', () => {
+  const SRC = fileURLToPath(new URL('../src', import.meta.url));
+
+  it('removes blanket animation and highlight suppression from the minimal layer', () => {
+    const minimal = fs.readFileSync(path.join(SRC, 'minimal.css'), 'utf8');
+    expect(minimal).not.toMatch(/animation:\s*none\s*!important/);
+    expect(minimal).not.toMatch(/transition:\s*none\s*!important/);
+    expect(minimal).not.toMatch(/\.highlight-layer[^}]*display:\s*none\s*!important/);
+    expect(minimal).not.toMatch(/\.send-rule[^}]*display:\s*none/);
+  });
+
+  it('gates motion behind no-preference and keeps final states', () => {
+    const styles = fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8');
+    expect(styles).toContain('@media (prefers-reduced-motion: no-preference)');
+    expect(styles).toContain('animation: fill-rule 2500ms linear forwards');
+    expect(styles).toContain('animation: strike');
+    expect(styles).toContain('animation: stamp-down');
+    expect(styles).toContain('animation: token-fade 140ms ease-out both');
+    expect(styles).toContain('min-height: 24px');
+    expect(styles).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*transform: scaleX\(1\)/);
+  });
+
+  it('limits transitions to allowed properties and short durations', () => {
+    const styles = fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8');
+    const declarations = styles.match(/transition:\s*[^;]+;/g) || [];
+    const forbidden = /(?:^|[,\s])(?:color|box-shadow|filter|height)\s|\b[1-9]s\b/;
+    expect(declarations.filter((declaration) => forbidden.test(declaration))).toEqual([]);
+  });
+
+  it('staggers highlight tokens by 20ms', () => {
+    const zone = fs.readFileSync(path.join(SRC, 'DictationZone.jsx'), 'utf8');
+    expect(zone).toContain('animationDelay: `${index * 20}ms`');
+  });
+});

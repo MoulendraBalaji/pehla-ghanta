@@ -19,9 +19,8 @@ html[data-quiet='true'] {
 }
 body { font-size: 1.0625rem; line-height: 1.55; }
 
-/* No decoration, no motion */
-.ambient, .context-badge, .highlight-layer { display: none !important; }
-*, *::before, *::after { animation: none !important; transition: none !important; }
+/* No decoration; motion is allowed only when the OS allows it. */
+.ambient, .context-badge { display: none !important; }
 
 /* Opaque controls and nested cards; glass is reserved for containers. */
 .primary, .btn-navy, .btn-teal, .btn-crimson, .action-button,
@@ -41,7 +40,6 @@ body { font-size: 1.0625rem; line-height: 1.55; }
 .question { font-size: 1.5rem; line-height: 1.3; }
 .question-card > .fineprint, .tip-panel { color: var(--ink-3); font-size: 0.9375rem; background: none; border: 0; padding: 0; }
 .dictation-zone textarea { font-size: 1.125rem; min-height: 120px; }
-.send-rule { display: none; }
 
 /* Buttons: one obvious primary action, still large and readable */
 .primary, .secondary, .answer-actions .primary, .answer-actions .secondary,

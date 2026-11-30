@@ -109,10 +109,16 @@ export default function DictationZone({
         </div>
       )}
 
-      <div className="highlight-layer" aria-hidden="true" hidden={understood.length === 0}>
+      <div className="highlight-layer" aria-hidden="true">
         <span className="highlight-caption">{t(lang, 'highlightLegend')}:</span>
         {understood.map((segment, index) => (
-          <span key={index} className={`understood-token token-${segment.kind}`}>{segment.text}</span>
+          <span
+            key={index}
+            className={`understood-token token-${segment.kind}`}
+            style={{ animationDelay: `${index * 20}ms` }}
+          >
+            {segment.text}
+          </span>
         ))}
       </div>
 

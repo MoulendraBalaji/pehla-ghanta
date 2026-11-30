@@ -9,9 +9,11 @@ import { t } from './shared/strings.js';
 import { loadCase, saveCase, clearCase } from './storage.js';
 import {
   clearPrefs,
+  loadFillProgress,
   loadQuiet,
   loadScale,
   loadSound,
+  saveFillProgress,
   saveQuiet,
   saveScale,
   saveSound,
@@ -96,6 +98,8 @@ export default function App() {
   const [paymentAsked, setPaymentAsked] = useState(false);
   const [paymentDeclined, setPaymentDeclined] = useState(false);
   const [paymentInput, setPaymentInput] = useState('');
+  const [paymentError, setPaymentError] = useState(false);
+  const [otherBankPrompt, setOtherBankPrompt] = useState(false);
   const [ack, setAck] = useState(savedRef.current?.ack || '');
   const [scale, setScale] = useState(loadScale);
   const [quiet, setQuiet] = useState(() => {
@@ -105,6 +109,7 @@ export default function App() {
     return Boolean(loadQuiet());
   });
   const [sound, setSound] = useState(loadSound);
+  const [journeyDone, setJourneyDone] = useState(loadFillProgress);
   const [reading, setReading] = useState(false);
   const [autoSend, setAutoSend] = useState(true);
   const [autoPending, setAutoPending] = useState(false);
@@ -266,13 +271,14 @@ export default function App() {
     });
   }, [cancelAutoSend]);
 
-  const handleTextChange = useCallback((raw) => {
+  const handleTextChange = useCallback((raw, options = {}) => {
     const value = String(raw || '');
     const before = previousInput.current;
     previousInput.current = value;
     setDemoText('');
     setInput(value);
-    if (state.phase !== 'ASK' || demoBusy) return;
+    if (options.source !== 'chip') setOtherBankPrompt(false);
+    if (state.phase !== 'ASK' || demoBusy || options.source === 'chip') return;
     if (autoSend && isDictationBurst(before, value) && value.trim().length >= 8) {
       startAutoSend(value);
     } else if (value.length - before.length < 8) {
@@ -283,6 +289,7 @@ export default function App() {
 
   useEffect(() => {
     previousInput.current = '';
+    setOtherBankPrompt(false);
     cancelAutoSend();
   }, [state.phase, cancelAutoSend]);
 
@@ -367,12 +374,23 @@ export default function App() {
 
   const addPayment = () => {
     const text = paymentInput.trim();
-    if (!text || state.payments.length >= 10) return;
-    const amount = extractFacts(text, { now: new Date() }).fields.amount;
+    if (state.payments.length >= 10) return;
+    const amount = text ? extractFacts(text, { now: new Date() }).fields.amount : null;
     if (amount) {
       dispatch({ type: 'ADD_PAYMENT', payment: { id: Date.now(), amount } });
       setPaymentInput('');
+      setPaymentError(false);
+      return;
     }
+    setPaymentError(true);
+  };
+
+  const toggleJourneyDone = (id) => {
+    setJourneyDone((current) => {
+      const next = current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id];
+      saveFillProgress(next);
+      return next;
+    });
   };
 
   const clearEverything = () => {
@@ -388,6 +406,9 @@ export default function App() {
     setPaymentAsked(false);
     setPaymentDeclined(false);
     setPaymentInput('');
+    setPaymentError(false);
+    setOtherBankPrompt(false);
+    setJourneyDone([]);
     setAck('');
     setLang('en');
     setScale('100');
@@ -449,7 +470,12 @@ export default function App() {
       handleSubmit(chip.value, { field: state.current });
       return;
     }
-    handleTextChange(chip.value);
+    if (chip.id === 'other') {
+      setOtherBankPrompt(true);
+      handleTextChange('', { source: 'chip' });
+    } else {
+      handleTextChange(chip.value, { source: 'chip' });
+    }
     try {
       window.requestAnimationFrame(() => inputRef.current?.focus());
     } catch {
@@ -516,20 +542,11 @@ export default function App() {
                 <section className="launch-card">
                   <button
                     type="button"
-                    className="mic-trigger"
-                    aria-label={t(lang, 'micTrigger')}
+                    className="primary full-width"
                     onClick={() => dispatch({ type: 'GREET', startedAt: Date.now() })}
                   >
-                    <svg className="mic-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
-                      <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.9" />
-                      <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-                    </svg>
-                    <svg className="mic-rings" viewBox="0 0 104 104" aria-hidden="true" focusable="false">
-                      <circle cx="52" cy="52" r="40" />
-                      <circle cx="52" cy="52" r="48" />
-                    </svg>
+                    {t(lang, 'startCase')}
                   </button>
-                  <p className="mic-trigger-label">{t(lang, 'startCase')}</p>
                   <button
                     type="button"
                     className="type-link"
@@ -594,7 +611,7 @@ export default function App() {
                   onSelect={onChip}
                   onSubmit={() => handleSubmit(demoText || input)}
                   onSkip={() => handleSubmit('', { skip: true })}
-                  onMicHint={() => setNotice(t(lang, 'micHint'))}
+                  placeholder={t(lang, otherBankPrompt ? 'otherBankPlaceholder' : 'textPlaceholder')}
                   inputRef={inputRef}
                   chips={quickChips}
                   disabled={demoBusy}
@@ -635,6 +652,7 @@ export default function App() {
                             <button
                               type="button"
                               className="edit-button"
+                              aria-label={`${t(lang, 'edit')} ${t(lang, FIELD_LABEL_KEYS[field])}`}
                               onClick={() => dispatch({ type: 'ASK', field })}
                             >
                               {t(lang, 'edit')}
@@ -674,13 +692,17 @@ export default function App() {
                           <div className="actions">
                             <input
                               value={paymentInput}
-                              onChange={(event) => setPaymentInput(event.target.value)}
+                              onChange={(event) => {
+                                setPaymentInput(event.target.value);
+                                setPaymentError(false);
+                              }}
                               placeholder={t(lang, 'amountQuestion')}
                               aria-label={t(lang, 'amountQuestion')}
                               inputMode="numeric"
                               enterKeyHint="done"
                             />
                             <button type="button" className="secondary" onClick={addPayment}>{t(lang, 'addPayment')}</button>
+                            {paymentError && <p className="warning" role="alert">{t(lang, 'paymentInvalid')}</p>}
                           </div>
                         )}
                       </>
@@ -738,6 +760,8 @@ export default function App() {
                         ack={ack}
                         savedAck={savedRef.current?.ack || ''}
                         onAck={setAck}
+                        doneIds={journeyDone}
+                        onToggleDone={toggleJourneyDone}
                       />
                     )}
                   </section>

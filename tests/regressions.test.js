@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { extractAmount, extractFacts, extractIds, extractTime, redact } from '../src/shared/engine.js';
 import { createInitialState, dialogueReducer } from '../src/shared/dialogue.js';
@@ -137,5 +140,23 @@ describe('restored payment state', () => {
     });
     expect(state.payments).toEqual([{ id: 3, amount: 500 }, { id: 7, amount: 250 }]);
     expect(state.payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0)).toBe(750);
+  });
+});
+
+describe('quick chips do not auto-send', () => {
+  const SRC = fileURLToPath(new URL('../src', import.meta.url));
+
+  it('marks chip-originated text so the 2.5 second timer is skipped', () => {
+    const app = fs.readFileSync(path.join(SRC, 'App.jsx'), 'utf8');
+    expect(app).toContain("handleTextChange(chip.value, { source: 'chip' })");
+    expect(app).toContain("options.source === 'chip'");
+    expect(app).toContain("chip.id === 'other'");
+    expect(app).toContain("handleTextChange('', { source: 'chip' })");
+  });
+
+  it('does not render an in-textarea microphone trigger', () => {
+    const zone = fs.readFileSync(path.join(SRC, 'DictationZone.jsx'), 'utf8');
+    expect(zone).not.toContain('mic-button');
+    expect(zone).not.toContain('mic-waves');
   });
 });

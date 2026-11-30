@@ -27,7 +27,7 @@ html[data-quiet='true'] {
 body { font-size: 1.0625rem; line-height: 1.55; }
 
 /* No decoration, no motion */
-.ambient, .context-badge, .mic-rings, .mic-waves, .highlight-layer { display: none !important; }
+.ambient, .context-badge, .highlight-layer { display: none !important; }
 *, *::before, *::after { animation: none !important; transition: none !important; }
 
 /* Restrained frosted glass on controls and surfaces */

@@ -3,13 +3,18 @@ import { t } from './shared/strings.js';
 
 export default function HelpSheet({ lang = 'en', onClose, returnFocus }) {
   const sheet = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     const focusables = () => [...(sheet.current?.querySelectorAll('button, [href], input, textarea') || [])];
     focusables()[0]?.focus();
     const onKey = (event) => {
       if (event.key === 'Escape') {
-        onClose();
+        onCloseRef.current?.();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -34,7 +39,7 @@ export default function HelpSheet({ lang = 'en', onClose, returnFocus }) {
         // Focus restoration is best-effort.
       }
     };
-  }, [onClose, returnFocus]);
+  }, [returnFocus]);
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -52,8 +57,8 @@ export default function HelpSheet({ lang = 'en', onClose, returnFocus }) {
           <li>{t(lang, 'dictateStep2')}</li>
           <li>{t(lang, 'dictateStep3')}</li>
         </ol>
-        <button type="button" className="primary" onClick={onClose}>
-          {t(lang, 'cancelSend')}
+        <button type="button" className="primary" onClick={() => onCloseRef.current?.()}>
+          {t(lang, 'gotIt')}
         </button>
       </div>
     </div>

@@ -14,7 +14,7 @@ export default function DictationZone({
   onSelect,
   onSubmit,
   onSkip,
-  onMicHint,
+  placeholder,
   inputRef,
   chips = [],
   disabled = false,
@@ -91,36 +91,12 @@ export default function DictationZone({
           ref={inputRef}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder={t(lang, 'textPlaceholder')}
+          placeholder={placeholder}
           aria-label={t(lang, 'storyPrompt')}
           rows={5}
           spellCheck="false"
           disabled={disabled}
         />
-        <button
-          type="button"
-          className={`mic-button${burstPulse ? ' listening' : ''}`}
-          aria-label={t(lang, 'micTrigger')}
-          onClick={() => {
-            try {
-              inputRef?.current?.focus();
-            } catch {
-              // Focusing the box is an enhancement.
-            }
-            onMicHint?.();
-          }}
-        >
-          <svg className="mic-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
-            <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.8" />
-            <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-          {burstPulse && (
-            <svg className="mic-waves" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-              <circle cx="32" cy="32" r="24" />
-              <circle cx="32" cy="32" r="30" />
-            </svg>
-          )}
-        </button>
       </div>
 
       {chips.length > 0 && (

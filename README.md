@@ -1,5 +1,7 @@
 # Pehla Ghanta
 
+---
+
 **Theme: Everyday access for all.** UPI made paying easy for everyone. Pehla Ghanta makes recovering from a scam just as easy: speak what happened and get your report ready in minutes.
 
 **First screen headline (en):** “Scammed just now? Speak what happened.”

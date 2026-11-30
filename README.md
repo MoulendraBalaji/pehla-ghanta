@@ -87,7 +87,7 @@ The last code pass kept the four-screen flow, architecture, branding and palette
 - Closed redaction gaps: discarded Aadhaar numbers are scrubbed from `safeText`, the short-answer fallback cannot restore them, spaced OTP/PIN groups are redacted, postal PIN codes are preserved, and spaced OTP digits are not misread as an amount.
 - Hardened restored case state: malformed payment entries are dropped before render, the 10-payment cap no longer creates a dead end, and payment totals remain renderable.
 
-This README documents the resulting shipped state. `MASTER.md` is retained for historical design context; `src/minimal.css` is authoritative for the current visual layer.
+This README documents the resulting shipped state. `MASTER.md` summarizes the current Civic Utility visual system. `src/minimal.css` remains a loaded compatibility/minimal layer; it is not merged into `styles.css` because its computed styles differ at 390px.
 
 ---
 
@@ -98,7 +98,7 @@ Four screens, each with a stable `data-testid`:
 | Phase | Test id | What happens |
 | --- | --- | --- |
 | OPEN | `screen-open` | Exact headline, product frame, **Start my case**, typing link, two demos, 3-step explainer |
-| TELL | `screen-tell` | One question at a time, dictation box, understood-word highlights in the base layer, quick chips, Skip / “I don't know” |
+| TELL | `screen-tell` | One question at a time, dictation box, optional understood-token highlight, quick chips, Skip / “I don’t know” |
 | CHECK | `screen-check` | Editable case slip, extra payments, “Stop now” advice, **Make my documents** |
 | DOCUMENTS | `screen-documents` | Three stamped receipts, fill-along, evidence checklist, Journey timeline, print / PDF |
 
@@ -208,7 +208,7 @@ Each receipt card has **Copy** (Clipboard API with hidden-textarea fallback), a 
 
 ## Dictation and auto-send
 
-The TELL screen shows the exact ready label `Wispr Flow + Mic Ready` and a normal `textarea`. Start Flow or the keyboard mic key, dictate in a mix of Hindi and English, then check the words and press **Send Answer**. Understood words are mirrored as underlines in the base stylesheet; the active minimal layer hides that decorative layer. The source of truth is always the editable text.
+The TELL screen shows a normal `textarea` with the ready label `Type what happened. Check it before sending.`. Start Flow or the keyboard mic key, dictate in a mix of Hindi and English, then check the words and press **Send answer**. Understood tokens can appear with a short token-fade highlight when motion is allowed; reduced motion keeps the final state visible. The source of truth is always the editable text.
 
 - **Burst auto-send** is on by default. A long dictated burst (≥8 new characters) starts a 2.5-second send indicator; if the person pauses, the answer submits itself. The decorative rule is hidden in the minimal layer, but the text status and **Cancel** control remain.
 - A small edit, deletion, correction, manual **Cancel**, or toggling auto-send off stops the rule. One- and two-character changes never start it.

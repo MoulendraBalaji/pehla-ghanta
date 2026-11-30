@@ -81,7 +81,6 @@ export const UI_STRINGS = {
     // Civic utility shell
     contextBadge: 'Cyber Fraud Rapid Response • India',
     firstHour: 'First 3 hours',
-    micTrigger: 'Tap to speak your story',
     typeHere: 'Prefer typing or Wispr Flow? Type here',
     demoHinglishShort: 'Try: Hinglish KYC call',
     demoUpiShort: 'Try: UPI fraud',
@@ -89,7 +88,6 @@ export const UI_STRINGS = {
     resetCase: 'Reset',
     resetConfirm: 'Confirm reset?',
     tipsButton: 'Tips',
-    micHint: 'No mic is built in. Use your keyboard mic key or Wispr Flow — the box is ready.',
 
     // Step strip
     stepAmount: 'Amount',
@@ -202,7 +200,6 @@ export const UI_STRINGS = {
 
     contextBadge: 'साइबर फ्रॉड त्वरित प्रतिक्रिया • भारत',
     firstHour: 'पहले 3 घंटे',
-    micTrigger: 'अपनी कहानी बोलने के लिए दबाएँ',
     typeHere: 'टाइप करना या Wispr Flow पसंद है? यहाँ लिखें',
     demoHinglishShort: 'देखें: हिंग्लिश KYC कॉल',
     demoUpiShort: 'देखें: UPI फ्रॉड',
@@ -210,7 +207,6 @@ export const UI_STRINGS = {
     resetCase: 'रीसेट',
     resetConfirm: 'रीसेट पक्का?',
     tipsButton: 'सुझाव',
-    micHint: 'इस ऐप में माइक नहीं है। कीबोर्ड के माइक बटन या Wispr Flow का इस्तेमाल करें — बॉक्स तैयार है।',
 
     stepAmount: 'राशि',
     stepTime: 'समय',
@@ -321,7 +317,6 @@ export const UI_STRINGS = {
 
     contextBadge: 'Cyber Fraud Rapid Response • India',
     firstHour: 'First 3 hours',
-    micTrigger: 'Tap to speak your story',
     typeHere: 'Prefer typing or Wispr Flow? Type here',
     demoHinglishShort: 'Try: Hinglish KYC call',
     demoUpiShort: 'Try: UPI fraud',
@@ -329,7 +324,6 @@ export const UI_STRINGS = {
     resetCase: 'Reset',
     resetConfirm: 'Confirm reset?',
     tipsButton: 'Tips',
-    micHint: 'No mic is built in. Use your keyboard mic key or Wispr Flow — the box is ready.',
     stepAmount: 'Amount',
     stepTime: 'Time',
     stepBank: 'Bank',
@@ -437,7 +431,6 @@ export const UI_STRINGS = {
 
     contextBadge: 'Cyber Fraud Rapid Response • India',
     firstHour: 'First 3 hours',
-    micTrigger: 'Tap to speak your story',
     typeHere: 'Prefer typing or Wispr Flow? Type here',
     demoHinglishShort: 'Try: Hinglish KYC call',
     demoUpiShort: 'Try: UPI fraud',
@@ -445,7 +438,6 @@ export const UI_STRINGS = {
     resetCase: 'Reset',
     resetConfirm: 'Confirm reset?',
     tipsButton: 'Tips',
-    micHint: 'No mic is built in. Use your keyboard mic key or Wispr Flow — the box is ready.',
     stepAmount: 'Amount',
     stepTime: 'Time',
     stepBank: 'Bank',

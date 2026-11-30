@@ -57,7 +57,7 @@ export default function Journey({ lang = 'en', fields, texts, ack = '', savedAck
               >
                 {t(lang, 'openPortal')}
               </a>
-              <button type="button" className="chip" onClick={() => setPortalDone(true)}>
+              <button type="button" className="chip" aria-pressed={portalDone} onClick={() => setPortalDone(true)}>
                 {portalDone ? t(lang, 'journeyDone') : t(lang, 'journeyPortal')}
               </button>
             </div>
@@ -69,7 +69,7 @@ export default function Journey({ lang = 'en', fields, texts, ack = '', savedAck
           <div className="journey-body">
             <p>{t(lang, 'journeyPolice')}</p>
             <div className="actions">
-              <button type="button" className="chip" onClick={() => setPoliceAsked(true)}>
+              <button type="button" className="chip" aria-pressed={policeAsked} onClick={() => setPoliceAsked(true)}>
                 {policeAsked ? t(lang, 'journeyDone') : t(lang, 'journeyPolice')}
               </button>
             </div>

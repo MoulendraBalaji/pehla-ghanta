@@ -671,7 +671,7 @@ h3 {
   display: block;
   width: 100%;
   min-height: 104px;
-  padding: 12px 60px 48px 12px;
+  padding: 12px 60px 60px 12px;
   border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-field);
   background: var(--surface);
@@ -1036,7 +1036,7 @@ h3 {
   padding: 12px;
   border-radius: var(--radius-field);
   background: var(--surface-2);
-  font-family: var(--font-num); /* deslop-ignore 34 — references only */
+  font-family: var(--font-body);
   font-size: 0.8125rem;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -1286,7 +1286,7 @@ input:focus { outline: 0; border-color: var(--accent); }
   .timeline-section { margin-top: 28px; }
 }
 
-@media (max-width: 24rem) {
+@media (max-width: 384px) {
   .wordmark { font-size: 0.75rem; }
   .segmented .segment { min-width: 34px; padding: 0 6px; }
   .utility-pill { min-width: 40px; padding: 0 8px; }
@@ -1297,7 +1297,7 @@ input:focus { outline: 0; border-color: var(--accent); }
   .question { margin: 4px 0 2px; font-size: 1.1875rem; }
   .tip-panel { font-size: 0.8125rem; line-height: 1.35; }
   .dictation-zone { gap: 4px; margin-top: 6px; }
-  .input-wrap textarea { min-height: 72px; padding: 8px 52px 28px 10px; }
+  .input-wrap textarea { min-height: 92px; padding: 10px 52px 60px 10px; }
   .chip { padding: 0 6px; font-size: 0.75rem; }
   .input-meta-hint { font-size: 0.6875rem; }
   .answer-actions, .card-actions { gap: 8px; }

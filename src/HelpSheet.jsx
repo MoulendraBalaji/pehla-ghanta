@@ -53,7 +53,7 @@ export default function HelpSheet({ lang = 'en', onClose, returnFocus }) {
           <li>{t(lang, 'dictateStep3')}</li>
         </ol>
         <button type="button" className="primary" onClick={onClose}>
-          {t(lang, 'sendAnswer')}
+          {t(lang, 'cancelSend')}
         </button>
       </div>
     </div>

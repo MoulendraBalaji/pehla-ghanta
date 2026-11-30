@@ -373,7 +373,7 @@ The shell is centred and capped at `480px` on phones, `720px` from `640px` and `
 
 Contrast audit (`node scripts/contrast.mjs`) — **36/36 pass** at ≥4.5:1 across daylight and quiet palettes. The lowest pair is `day ink-3 / canvas` at 4.55:1.
 
-The old `kill-ai-slop` scanner is not available in this tree because its directory was removed upstream. The final pass relied on the CDP matrix, static source contracts and the contrast audit instead.
+The final pass relied on the CDP matrix, static source contracts and the contrast audit instead.
 
 ---
 

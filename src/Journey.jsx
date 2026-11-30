@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { t } from './shared/strings.js';
 
-export default function Journey({ lang = 'en', fields, texts, ack = '', savedAck = '', onAck }) {
+export default function Journey({ lang = 'en', texts, ack = '', savedAck = '', onAck }) {
   const [portalDone, setPortalDone] = useState(false);
   const [policeAsked, setPoliceAsked] = useState(false);
   const digits = ack.replace(/\D/g, '');
@@ -57,8 +57,13 @@ export default function Journey({ lang = 'en', fields, texts, ack = '', savedAck
               >
                 {t(lang, 'openPortal')}
               </a>
-              <button type="button" className="chip" aria-pressed={portalDone} onClick={() => setPortalDone(true)}>
-                {portalDone ? t(lang, 'journeyDone') : t(lang, 'journeyPortal')}
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={portalDone}
+                onClick={() => setPortalDone((current) => !current)}
+              >
+                {portalDone ? t(lang, 'portalFiled') : t(lang, 'markPortalDone')}
               </button>
             </div>
             {(differs || portalDone) && <pre className="journey-pre">{texts.portalComplaint}</pre>}
@@ -69,21 +74,26 @@ export default function Journey({ lang = 'en', fields, texts, ack = '', savedAck
           <div className="journey-body">
             <p>{t(lang, 'journeyPolice')}</p>
             <div className="actions">
-              <button type="button" className="chip" aria-pressed={policeAsked} onClick={() => setPoliceAsked(true)}>
-                {policeAsked ? t(lang, 'journeyDone') : t(lang, 'journeyPolice')}
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={policeAsked}
+                onClick={() => setPoliceAsked((current) => !current)}
+              >
+                {policeAsked ? t(lang, 'policeAskedDone') : t(lang, 'markPoliceDone')}
               </button>
             </div>
             <p className="fineprint">{t(lang, 'journeyPoliceNote')}</p>
           </div>
         </li>
       </ol>
-      <p>
+      {portalDone && policeAsked && <p className="notice">{t(lang, 'journeyDone')}</p>}
+      <p className="journey-status">
         {t(lang, 'refundPortal')}:{' '}
         <a className="secondary inline-link" href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">
           cybercrime.gov.in
         </a>
       </p>
-      <p className="fineprint">{fields.bank ? `${t(lang, 'bankQuestion')}: ${fields.bank}` : ''}</p>
     </section>
   );
 }

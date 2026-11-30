@@ -117,6 +117,10 @@ export const UI_STRINGS = {
     copyComplaint: 'Copy English Complaint',
     openPortalLink: 'Open cybercrime.gov.in ↗',
     recoveryWarning: "⚠️ Beware of fake 'recovery agents': Police and banks never ask for fees, OTPs, or remote-access apps to recover lost money.",
+    markPortalDone: 'Mark complaint filed',
+    portalFiled: '✓ Complaint filed',
+    markPoliceDone: 'Mark police asked',
+    policeAskedDone: '✓ Asked police station',
   },
   hi: {
     productFrame: 'UPI ने भुगतान को सबके लिए आसान बनाया। पहला घंटा ठगी से उबरने को भी उतना ही आसान बनाता है: बताइए क्या हुआ और मिनटों में रिपोर्ट तैयार करें।',
@@ -166,7 +170,7 @@ export const UI_STRINGS = {
     copiedToast: 'कॉपी हो गया',
     printReceipt: 'प्रिंट या PDF सेव करें',
     savePdf: 'PDF सेव करें',
-    fillTitle: 'पोर्टल के साथ-step by step भरें',
+    fillTitle: 'पोर्टल के साथ चरण-दर-चरण भरें',
     fillNext: 'आगे',
     fillDone: 'पूरा',
     fillNote: 'पोर्टल पर फ़ील्ड के नाम अलग शब्दों में हो सकते हैं।',
@@ -213,7 +217,7 @@ export const UI_STRINGS = {
     tipDefault: 'सुझाव: हिंदी या अंग्रेज़ी में सामान्य रूप से बोलें। नीचे के झटपट जवाब भी काम आ सकते हैं।',
 
     reviewTitle: 'अपने 5 तथ्य जाँचें',
-    reviewSubtitle: 'रिपोर्ट बनाने से पहले किसी भी पंक्ति को सुधारने के लिए Edit दबाएँ।',
+    reviewSubtitle: 'रिपोर्ट बनाने से पहले किसी भी पंक्ति को सुधारने के लिए “सुधारें” दबाएँ।',
     generateReports: 'मेरी 3 रिपोर्ट बनाएँ →',
 
     readyBanner: '✓ आपकी 3 रिपोर्ट तैयार हैं। अभी ये 3 कदम उठाएँ:',
@@ -227,6 +231,10 @@ export const UI_STRINGS = {
     copyComplaint: 'अंग्रेज़ी शिकायत कॉपी करें',
     openPortalLink: 'cybercrime.gov.in खोलें ↗',
     recoveryWarning: "⚠️ नकली 'रिकवरी एजेंट' से सावधान: पुलिस और बैंक पैसे वापस करने के लिए कभी फ़ीस, OTP या रिमोट-ऐक्सेस ऐप नहीं मांगते।",
+    markPortalDone: 'शिकायत दर्ज चिह्नित करें',
+    portalFiled: '✓ शिकायत दर्ज',
+    markPoliceDone: 'पुलिस से पूछा चिह्नित करें',
+    policeAskedDone: '✓ पुलिस से पूछ लिया',
   },
   te: {
     productFrame: 'UPI made paying easy for everyone. Pehla Ghanta makes recovering from a scam just as easy: speak what happened and get your report ready in minutes.',
@@ -335,6 +343,10 @@ export const UI_STRINGS = {
     copyComplaint: 'Copy English Complaint',
     openPortalLink: 'Open cybercrime.gov.in ↗',
     recoveryWarning: "⚠️ Beware of fake 'recovery agents': Police and banks never ask for fees, OTPs, or remote-access apps to recover lost money.",
+    markPortalDone: 'Mark complaint filed',
+    portalFiled: '✓ Complaint filed',
+    markPoliceDone: 'Mark police asked',
+    policeAskedDone: '✓ Asked police station',
   },
   ta: {
     productFrame: 'UPI made paying easy for everyone. Pehla Ghanta makes recovering from a scam just as easy: speak what happened and get your report ready in minutes.',
@@ -443,6 +455,10 @@ export const UI_STRINGS = {
     copyComplaint: 'Copy English Complaint',
     openPortalLink: 'Open cybercrime.gov.in ↗',
     recoveryWarning: "⚠️ Beware of fake 'recovery agents': Police and banks never ask for fees, OTPs, or remote-access apps to recover lost money.",
+    markPortalDone: 'Mark complaint filed',
+    portalFiled: '✓ Complaint filed',
+    markPoliceDone: 'Mark police asked',
+    policeAskedDone: '✓ Asked police station',
   },
 };
 

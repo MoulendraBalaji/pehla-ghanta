@@ -3,7 +3,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useS
 import features, { enabledLanguages } from './features.js';
 import { createInitialState, dialogueReducer, isYesPhrase, QUESTION_KEYS } from './shared/dialogue.js';
 import { extractFacts } from './shared/engine.js';
-import { composeAll, composeSummary } from './shared/compose.js';
+import { composeAll, composeSummary, formatWhenValue } from './shared/compose.js';
 import { FIELD_ORDER } from './shared/schema.js';
 import { t } from './shared/strings.js';
 import { loadCase, saveCase, clearCase } from './storage.js';
@@ -68,9 +68,11 @@ const TIME_CHIPS = Object.freeze([
   { id: 'yesterday', labelKey: 'chipYesterday', value: 'yesterday' },
 ]);
 
-function fieldValue(value, lang) {
+function fieldValue(value, lang, field = '') {
   if (value === null || value === undefined || value === '') return t(lang, 'pending');
-  if (typeof value === 'object') return value.label || value.at || t(lang, 'pending');
+  if (value === 'pending') return t(lang, 'skippedState');
+  if (typeof value === 'object') return formatWhenValue(value, lang);
+  if (field === 'amount' && Number.isFinite(Number(value))) return `₹${Number(value).toLocaleString('en-IN')}`;
   return String(value);
 }
 
@@ -147,6 +149,8 @@ export default function App() {
   useEffect(() => {
     try {
       document.documentElement.dataset.quiet = quiet ? 'true' : 'false';
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute('content', quiet ? '#0B1120' : '#FFFFFF');
     } catch {
       // Quiet styling still applies to the shell via its own data attribute.
     }
@@ -624,7 +628,7 @@ export default function App() {
                             <span className="review-icon" aria-hidden="true">{FIELD_ICONS[field]}</span>
                             <span className="review-label">{t(lang, FIELD_LABEL_KEYS[field])}</span>
                           </th>
-                          <td className="review-value">{fieldValue(state.fields[field], lang)}</td>
+                          <td className="review-value">{fieldValue(state.fields[field], lang, field)}</td>
                           <td className="review-action">
                             <button
                               type="button"
@@ -669,6 +673,12 @@ export default function App() {
                             <input
                               value={paymentInput}
                               onChange={(event) => setPaymentInput(event.target.value)}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault();
+                                  addPayment();
+                                }
+                              }}
                               placeholder={t(lang, 'amountQuestion')}
                               aria-label={t(lang, 'amountQuestion')}
                               inputMode="numeric"
@@ -727,7 +737,6 @@ export default function App() {
                     {features.journey && (
                       <Journey
                         lang={lang}
-                        fields={state.fields}
                         texts={composeAll(state.fields, lang, state.payments)}
                         ack={ack}
                         savedAck={savedRef.current?.ack || ''}

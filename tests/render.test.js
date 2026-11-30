@@ -103,4 +103,36 @@ describe('server-rendered UI', () => {
     expect(html).toContain('wa.me/?text=');
     expect(html).not.toMatch(/guarantee|will recover|refund assured|We cannot/i);
   });
+
+  it('localizes case slip times, skipped state, and edit guidance in Hindi mode', () => {
+    const saved = {
+      phase: 'CONFIRM',
+      lang: 'hi',
+      startedAt: Date.now(),
+      current: null,
+      fields: {
+        ...fields,
+        when: { label: '20 minutes ago', at: '2026-01-15T11:40:00.000Z' },
+        ref: 'pending',
+      },
+      warnings: [],
+      redacted: false,
+      payments: [],
+    };
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: () => JSON.stringify({ savedAt: Date.now(), value: saved }),
+        setItem: vi.fn(),
+        removeItem: vi.fn(),
+      },
+      location: { hostname: 'localhost' },
+      matchMedia: () => ({ matches: false }),
+    });
+    const html = renderToStaticMarkup(React.createElement(App));
+    expect(html).toContain('₹2,500');
+    expect(html).toContain('20 मिनट पहले');
+    expect(html).toContain(STRINGS.hi.skippedState);
+    expect(html).not.toContain('20 minutes ago');
+    expect(html).not.toContain('Edit दबाएँ');
+  });
 });

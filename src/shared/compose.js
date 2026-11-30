@@ -43,6 +43,29 @@ function articleFor(label) {
 
 const RELATIVE_LABEL_RE = /^(just now|today|yesterday|\d+ (minute|hour|day)s? ago)$/i;
 
+export function localizeWhenLabel(label, lang = 'en') {
+  const text = String(label ?? '');
+  if (!text || lang !== 'hi') return text;
+  if (/^just now$/i.test(text)) return 'अभी';
+  if (/^today$/i.test(text)) return 'आज';
+  if (/^yesterday$/i.test(text)) return 'कल';
+  const match = /^(\d+)\s+(minute|hour|day)s?\s+ago$/i.exec(text);
+  if (!match) return text;
+  const unit = match[2].toLowerCase();
+  const hiUnit = unit === 'day' ? 'दिन' : unit === 'hour' ? 'घंटे' : 'मिनट';
+  return `${match[1]} ${hiUnit} पहले`;
+}
+
+export function formatWhenValue(value, lang = 'en') {
+  if (value === null || value === undefined || value === '') return t(lang, 'pending');
+  if (value === 'pending') return t(lang, 'skippedState');
+  if (typeof value === 'object') {
+    const raw = value.label || value.at;
+    return raw ? localizeWhenLabel(raw, lang) : t(lang, 'pending');
+  }
+  return localizeWhenLabel(String(value), lang);
+}
+
 function istTime(at) {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return null;
@@ -55,23 +78,29 @@ function istTime(at) {
 }
 
 function timeLabel(value, lang) {
-  const label = display(value, lang);
-  if (label === t(lang, 'pending')) return label;
-  if (RELATIVE_LABEL_RE.test(label) && !/^yesterday$/i.test(label)
+  const raw = display(value, lang);
+  if (raw === t(lang, 'pending')) return raw;
+  const localized = localizeWhenLabel(raw, lang);
+  if (RELATIVE_LABEL_RE.test(raw) && !/^yesterday$/i.test(raw)
       && value && typeof value === 'object' && value.at) {
     const time = istTime(value.at);
-    if (time) return `${label} (about ${time} IST)`;
+    if (time) {
+      return lang === 'hi'
+        ? `${localized} (लगभग ${time} IST)`
+        : `${localized} (about ${time} IST)`;
+    }
   }
-  return label;
+  return localized;
 }
 
 function whenClause(value, lang) {
-  const label = display(value, lang);
-  if (label === t(lang, 'pending')) {
-    return lang === 'hi' ? `(समय: ${label})` : `(time: ${label})`;
+  const raw = display(value, lang);
+  if (raw === t(lang, 'pending')) {
+    return lang === 'hi' ? `(समय: ${raw})` : `(time: ${raw})`;
   }
-  if (RELATIVE_LABEL_RE.test(label)) return label;
-  return lang === 'hi' ? label : `at ${label}`;
+  const localized = localizeWhenLabel(raw, lang);
+  if (RELATIVE_LABEL_RE.test(raw)) return localized;
+  return lang === 'hi' ? localized : `at ${localized}`;
 }
 
 function paymentLine(payments, lang, mainAmount) {

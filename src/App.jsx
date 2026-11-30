@@ -28,7 +28,6 @@ import Header from './Header.jsx';
 import Rail from './Rail.jsx';
 import DictationZone from './DictationZone.jsx';
 import ScreenBoundary from './ScreenBoundary.jsx';
-import AmbientBackdrop from './AmbientBackdrop.jsx';
 
 const ResultsPanel = lazy(() => import('./ResultsPanel.jsx'));
 const FillAlong = lazy(() => import('./FillAlong.jsx'));
@@ -477,7 +476,6 @@ export default function App() {
 
   return (
     <>
-      <AmbientBackdrop />
       <div className={state.phase === 'GREET' ? 'shell' : 'shell in-case'} data-quiet={quiet ? 'true' : 'false'}>
         <Header
           lang={lang}
@@ -499,7 +497,6 @@ export default function App() {
             {state.phase === 'GREET' ? (
               <div className="landing-grid">
                 <section className="landing-copy">
-                  <span className="context-badge">{t(lang, 'contextBadge')}</span>
                   <h1 ref={headingRef} tabIndex={-1} className="screen-title">{headingText}</h1>
                   <p className="hero-copy">{t(lang, 'productFrame')}</p>
                   <p className="sr-only">{t(lang, 'frameNote')}</p>
@@ -565,13 +562,6 @@ export default function App() {
                     />
                     <Rail fields={state.fields} current={state.current} lang={lang} onSelect={goToField} />
                   </div>
-                  <a className="quick-call" href="tel:1930" aria-label={t(lang, 'call1930Bar')}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
-                      <path d="M6.5 3.5h3l1.2 4-2 1.4a12 12 0 0 0 6.4 6.4l1.4-2 4 1.2v3c0 1.1-.9 2-2 2A16.5 16.5 0 0 1 4.5 5.5c0-1.1.9-2 2-2Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-                    </svg>
-                    <span className="quick-call-num">1930</span>
-                    <span className="quick-call-label">{t(lang, 'call1930')}</span>
-                  </a>
                 </aside>
                 <div className="case-main">
             {state.phase === 'ASK' && (

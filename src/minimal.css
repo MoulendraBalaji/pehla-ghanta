@@ -1,0 +1,42 @@
+/* Minimal layer: loaded after styles.css. One calm surface, one accent,
+   big readable text, no motion or decoration. Delete this file to go back. */
+:root {
+  --canvas: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-2: #F6F7F9;
+  --border: #E5E7EB;
+  --shadow: none;
+  --shadow-lift: none;
+  --radius-card: 12px;
+  --radius-field: 10px;
+}
+body { font-size: 1.0625rem; line-height: 1.55; }
+
+/* No decoration, no motion */
+.ambient, .context-badge, .mic-rings, .mic-waves, .highlight-layer { display: none !important; }
+*, *::before, *::after { animation: none !important; transition: none !important; }
+
+/* Cards become plain, bordered blocks */
+.card, .question-card, .review-card, .launch-card, .compact-card {
+  box-shadow: none; background: var(--surface); border: 1px solid var(--border);
+}
+
+/* Landing: a headline, one line of help, one big button */
+.screen-title { font-size: 1.75rem; line-height: 1.25; }
+.hero-copy { font-size: 1.0625rem; color: var(--ink-2); }
+.flow-step { font-size: 1rem; }
+.mic-trigger { width: 96px; height: 96px; box-shadow: none; }
+.mic-trigger-label { font-size: 1.125rem; font-weight: 600; }
+.demo-row { opacity: 0.8; }
+
+/* Question: the question is the hero, the answer box is obvious */
+.question { font-size: 1.5rem; line-height: 1.3; }
+.question-card > .fineprint, .tip-panel { color: var(--ink-3); font-size: 0.9375rem; background: none; border: 0; padding: 0; }
+.dictation-zone textarea { font-size: 1.125rem; min-height: 120px; }
+
+/* Buttons: one obvious primary action */
+.primary, .secondary { min-height: 52px; font-size: 1.0625rem; box-shadow: none; }
+.full-cta { width: 100%; }
+
+/* Footer stays quiet */
+.footer-note { font-size: 0.875rem; }

@@ -1,23 +1,22 @@
 # Pehla Ghanta
 
-**Repository:** <https://github.com/MoulendraBalaji/pehla-ghanta>
-
 **Theme: Everyday access for all.** UPI made paying easy for everyone. Pehla Ghanta makes recovering from a scam just as easy: speak what happened and get your report ready in minutes.
 
-**First screen headline (en):** “Scammed just now? Act in the first hour.”
-**Hindi:** “अभी ठगे गए? पहला घंटा सबसे ज़रूरी है।”
+**First screen headline (en):** “Scammed just now? Speak what happened.”
+**Hindi:** “अभी ठगे गए? बताइए क्या हुआ।”
 
 The app prepares reports; it does not file them, freeze money or promise recovery. The 3-hour clock is a nudge, not a legal deadline.
 
-A mobile-first web app for someone who has just lost money to an online scam in India. The person dictates into a **normal text box** (Wispr Flow or the keyboard mic key); the app extracts the facts locally, asks only for what is missing, and produces ready-to-copy texts for 1930, the bank, and the cybercrime portal. **There is no in-app speech recognition anywhere in `src/`** — the app never opens a microphone or listens on its own. Read-aloud happens only when the person taps the small speaker button.
+A mobile-first web app for someone who has just lost money to an online scam in India. The person dictates into a **normal text box** (Wispr Flow or the keyboard mic key); the app extracts facts locally, asks only for what is missing, and produces ready-to-copy texts for 1930, the bank, and the cybercrime portal. **There is no in-app speech recognition anywhere in `src/`** — the app never opens a microphone or listens on its own. Read-aloud happens only when the person taps a speaker button.
 
-The core flow works **without an account, without `.env`, without a key, and without the server**. After the first load it works offline.
+The core flow works **without an account, without `.env`, without a key, and without the server**. Once loaded, intake and results need no network calls.
 
 ---
 
 ## Contents
 
 - [Run it](#run-it)
+- [Final controlled pass](#final-controlled-pass)
 - [The victim journey](#the-victim-journey)
 - [Architecture](#architecture)
 - [What the engine understands](#what-the-engine-understands)
@@ -34,7 +33,7 @@ The core flow works **without an account, without `.env`, without a key, and wit
 - [Design system](#design-system)
 - [Performance](#performance)
 - [Verification](#verification)
-- [Tested vs not tested](#tested-vs-not-tested)
+- [Verified and not verified](#verified-and-not-verified)
 - [Troubleshooting](#troubleshooting)
 - [Layout](#layout)
 
@@ -58,7 +57,7 @@ docker compose up --build                 # http://localhost:3000
 docker compose down
 ```
 
-No `.env` file, API key, or build step is needed. Compose builds a multi-stage `node:22-alpine` image with `npm ci`, builds the Vite bundle, and copies only production dependencies plus `src/shared` into a non-root runtime image. UI copy therefore lives in `src/shared/uiStrings.js` (re-exported from `src/uiStrings.js`) so it is present in the container.
+No `.env` file, API key, or build step is needed. Compose builds a multi-stage `node:22-alpine` image with `npm ci`, builds the Vite bundle, and copies production dependencies plus the shared modules into a non-root runtime image. UI copy therefore lives in `src/shared/uiStrings.js` (re-exported from `src/uiStrings.js`) so it is present in the container.
 
 ### Production locally
 
@@ -71,16 +70,35 @@ npm start                                 # serves dist/ on http://localhost:300
 
 ---
 
+## Final controlled pass
+
+The last code pass kept the four-screen flow, architecture, branding and palette intact and made only targeted fixes:
+
+- Corrected countdown semantics: `role="timer" aria-live="off"` is on the numeric value only, the section keeps its `aria-label`, the screen-reader milestone region remains, and the sound/reset controls stay visible.
+- Replaced blanket `transition: all` rules with explicit `transform`, `box-shadow`, `background-color`, `border-color`, `color` and `filter` transitions. The active minimal layer still suppresses motion.
+- Added `env(safe-area-inset-bottom, 0px)` through `--safe-bottom` to the dock spacing and floating call button. Centering, `translateX(-50%)`, responsive labels and `tel:1930` are unchanged.
+- Kept all three contextual `tel:1930` actions on the results screen and added an accessible call label to the Journey link.
+- Added restrained frosted glass to the top navigation, cards, interactive controls, textarea and floating helpline button. Emergency red remains red.
+- Fixed responsive typography and spacing: the compact-phone rule now ends at `384px`, the textarea reserves room for the mic button, and the base body size is 17px.
+- Corrected the Help Sheet close action to the existing **Cancel** string and exposed Journey completion state with `aria-pressed`.
+- Fixed the read-aloud control so it shows **Stop reading** while speech is active.
+- Closed redaction gaps: discarded Aadhaar numbers are scrubbed from `safeText`, the short-answer fallback cannot restore them, spaced OTP/PIN groups are redacted, postal PIN codes are preserved, and spaced OTP digits are not misread as an amount.
+- Hardened restored case state: malformed payment entries are dropped before render, the 10-payment cap no longer creates a dead end, and payment totals remain renderable.
+
+This README documents the resulting shipped state. `MASTER.md` is retained for historical design context; `src/minimal.css` is authoritative for the current visual layer.
+
+---
+
 ## The victim journey
 
 Four screens, each with a stable `data-testid`:
 
 | Phase | Test id | What happens |
 | --- | --- | --- |
-| OPEN | `screen-open` | Headline, product frame, **Start my case**, two typed demos, 3-step explainer |
-| TELL | `screen-tell` | One question at a time, dictation box, understood-word highlights, quick chips, Skip / “I don't know” |
+| OPEN | `screen-open` | Exact headline, product frame, **Start my case**, typing link, two demos, 3-step explainer |
+| TELL | `screen-tell` | One question at a time, dictation box, understood-word highlights in the base layer, quick chips, Skip / “I don't know” |
 | CHECK | `screen-check` | Editable case slip, extra payments, “Stop now” advice, **Make my documents** |
-| DOCUMENTS | `screen-documents` | Three receipts, fill-along, evidence checklist, journey timeline, print / PDF |
+| DOCUMENTS | `screen-documents` | Three stamped receipts, fill-along, evidence checklist, Journey timeline, print / PDF |
 
 ```text
 Dictate or type into the text box
@@ -100,7 +118,7 @@ Fill along with the portal, keep evidence, track the journey
 
 From that one utterance the app fills amount, time, bank, app, scam type and reference, then asks only for the scammer's UPI ID or phone number. If the victim does not know it, they tap **Skip** / **I don't know** and the generated texts say `pending` / `लंबित` instead of inventing a value.
 
-Two demos on the welcome screen (Hinglish KYC story and English collect-request story) type themselves into the box and run through the identical engine as real input.
+Two demos on the welcome screen (a Hinglish KYC story and an English collect-request story) type themselves into the box and run through the identical engine as real input.
 
 ---
 
@@ -123,7 +141,7 @@ React 18 UI                     Express 4 + helmet + compression
                    compose.js     fixed EN/HI templates
                    schema.js      zod schemas + field order
                    strings.js     all UI strings
-                   uiStrings.js   docket UI copy (in runtime image)
+                   uiStrings.js   current UI copy (in runtime image)
 ```
 
 The shared modules are free of React, DOM and network calls, so the same code runs in the browser, in the API handlers and under vitest without mocks. `App.jsx` calls `extractFacts()` directly on submit; if the server is stopped the whole intake and results flow still works. The API exists for integrations and the Docker smoke test, not as a UI dependency.
@@ -147,10 +165,11 @@ The shared modules are free of React, DOM and network calls, so the same code ru
 
 Safety rules in the engine:
 
-1. **Aadhaar ambiguity:** a bare 12-digit number may be a UPI reference, so it is kept. If the word `aadhaar` appears nearby, the number is discarded from all stored fields and the UI shows `aadhaar_ignored`.
-2. **Sensitive values:** `OTP`, `PIN`, `CVV`, `सीवीवी` and 16-digit card numbers become `[REDACTED]` *before* storage; the UI shows `sensitive_removed`.
+1. **Aadhaar ambiguity:** a bare 12-digit number may be a UPI reference, so it is kept. When an Aadhaar label appears nearby, the number is discarded from all stored fields **and scrubbed from `safeText`**; the UI shows `aadhaar_ignored`. The short-answer fallback cannot restore it.
+2. **Sensitive values:** `OTP`, `PIN`, `CVV`, `सीवीवी`, 16-digit card numbers, and spaced secret groups become `[REDACTED]` before storage; the UI shows `sensitive_removed`. Postal PIN phrases such as `pin code 560001` are preserved.
 3. Amount parsing ignores time units that look like numbers, so “1200 rupees 20 minutes pehle” yields `1200`, not `20`. Compound amounts and extra payments are summed separately.
 4. Spoken skip / yes phrases advance the dialogue; free-text answers longer than six words are never stored. ISO timestamps and disclaimers are never printed inside copyable report texts.
+5. Restored payments are normalized: non-object, non-numeric or negative entries are dropped, amounts are coerced to numbers, and the list is capped at 10. A malformed saved case cannot crash the renderer.
 
 ---
 
@@ -167,7 +186,7 @@ Safety rules in the engine:
 
 Field order is fixed: **amount → when → bank → ref → scammer**. `ASK(field)` can jump back to any field from the case slip. `STORY` extracts whatever the speaker volunteered; if the current field is still missing, `skip: true` marks it as `pending` and advances. `RESET` clears the case and restarts the clock.
 
-An optional `ADD_PAYMENT` action keeps up to 10 extra payments and shows a running ₹ total. When the cap is reached the UI stops asking rather than silently dropping data.
+An optional `ADD_PAYMENT` action keeps up to 10 extra payments and shows a running ₹ total. At the cap the UI shows the cap message and stops asking; it does not leave the person with an unanswered Yes prompt.
 
 ---
 
@@ -179,21 +198,21 @@ An optional `ADD_PAYMENT` action keeps up to 10 extra payments and shows a runni
 - **`bankFreeze`** — a message to show the bank or payment app requesting an immediate freeze, without claiming the app itself can freeze money.
 - **`portalComplaint`** — a cybercrime.gov.in complaint body that says reporting does **not** guarantee recovery.
 
-English and Hindi templates are fixed strings in `src/shared/compose.js`; no generated or LLM-written text is used in the default flow, so the language cannot drift into unsafe promises. Disclaimers stay outside the copyable text.
+Templates are fixed strings in `src/shared/compose.js`; no generated or LLM-written text is used in the default flow, so the language cannot drift into unsafe promises. Disclaimers stay outside the copyable text.
 
-Each receipt card has **Copy** (Clipboard API with hidden-textarea fallback), a small **Read Aloud** button (sentence chunks, `voiceschanged` wait, graceful “no voice” notice), and a print / save-as-PDF action using `window.print()`.
+Each receipt card has **Copy** (Clipboard API with hidden-textarea fallback), a small **Read Aloud** button on the 1930 script (which toggles to **Stop reading**), and a print / save-as-PDF action using `window.print()`.
 
 ---
 
 ## Dictation and auto-send
 
-The TELL screen shows a plain **ready** label and a normal `textarea`. Start Flow or the keyboard mic key, dictate in a mix of Hindi and English, then check the words and press Send. Words the engine understood are mirrored as underlined annotations underneath the box; the source of truth is always the editable text.
+The TELL screen shows the exact ready label `Wispr Flow + Mic Ready` and a normal `textarea`. Start Flow or the keyboard mic key, dictate in a mix of Hindi and English, then check the words and press **Send Answer**. Understood words are mirrored as underlines in the base stylesheet; the active minimal layer hides that decorative layer. The source of truth is always the editable text.
 
-- **Burst auto-send** is on by default. A long dictated burst (≥8 new characters) starts a 2.5-second progress rule; if the person pauses, the answer submits itself.
+- **Burst auto-send** is on by default. A long dictated burst (≥8 new characters) starts a 2.5-second send indicator; if the person pauses, the answer submits itself. The decorative rule is hidden in the minimal layer, but the text status and **Cancel** control remain.
 - A small edit, deletion, correction, manual **Cancel**, or toggling auto-send off stops the rule. One- and two-character changes never start it.
 - **Quiet mode** (on by default) suppresses read-aloud, sound and vibration, and hides the speaker button. It also reads the legacy `whisper` key from older saved cases.
-- **Speaker button** in the header speaks only on tap; there is no autoplay path. Opt-in confirmation sound and haptics are gesture-gated and silent under quiet mode.
-- The help sheet is lazy-loaded, traps focus and restores focus to its opener on Escape.
+- The question speaker button speaks only on tap, and its label switches to **Stop reading** while speech is active; there is no autoplay path. Opt-in confirmation sound and haptics are gesture-gated and silent under quiet mode.
+- The help sheet is lazy-loaded, traps focus, restores focus to its opener on Escape, and uses the existing **Cancel** string for its close action.
 
 ---
 
@@ -202,9 +221,9 @@ The TELL screen shows a plain **ready** label and a normal `textarea`. Start Flo
 `Countdown.jsx` owns its own one-second timer, so the rest of the app does **not** re-render every second.
 
 - The interval stops when `document.hidden` is true and restarts/recomputes on `visibilitychange`.
-- It sets `document.documentElement.dataset.level` (`calm`, `warn`, `hot`, `critical`) to change the colour of the countdown rule. There is no sound, pulse or heartbeat.
-- Teko tabular digits animate a 180 ms tick; the remaining time is a linear rule. Only transform, opacity and rule width animate — no SVG ring.
-- `role="timer" aria-live="off"` keeps it out of the announcement stream; a separate sr-only region announces at 10, 5 and 1 minute and on expiry.
+- It sets `document.documentElement.dataset.level` (`calm`, `warn`, `hot`, `critical`) to change the colour of the countdown rule. The full gauge appears at desktop widths; the compact status remains at phone widths.
+- The gauge stays teal through the first hour, crosses amber in the second and reaches crimson in the third. The active minimal layer suppresses animation.
+- `role="timer" aria-live="off"` is on the numeric value; the section keeps an `aria-label`, so the sound and reset controls are still discoverable. A separate sr-only region (`#countdown-sr`) announces at 10, 5 and 1 minute and on expiry.
 - When time runs out the digits are replaced with the localized “Report now, it still helps” message. The screen never locks and the case is never discarded.
 
 ---
@@ -213,34 +232,38 @@ The TELL screen shows a plain **ready** label and a normal `textarea`. Start Flo
 
 - **Fill along with the portal** — step-by-step values from the case, showing `pending` / `skipped` states and the extra-payment total, with stable ids persisted in `pg.fillProgress` so progress survives edits. A note warns that portal field names may differ.
 - **Evidence to keep** — five reminders (debit SMS, UPI screen, scammer number/call log, chat/link screenshots, bank statement) plus the rule: keep everything, delete nothing, pay nobody to recover the money.
-- **Journey timeline** — 1930, bank freeze, acknowledgement, portal complaint, e-Zero FIR as a question for the police, and an official status link. An acknowledgement of the wrong length produces a warning, never a rejection.
+- **Journey timeline** — 1930, bank freeze, acknowledgement, portal complaint, e-Zero FIR as a question for the police, and an official status link. Completion chips expose `aria-pressed`. An acknowledgement of the wrong length produces a warning, never a rejection. The timeline's `1930` link has an explicit call label.
 - **Print / Save as PDF** — `window.print()` with print CSS that hides controls and keeps only the receipts.
 - WhatsApp sharing, when enabled, shares **only the 1930 script**; the full report stays on the page.
+
+A fixed `tel:1930` button is available on every screen. It shows the compact number below `640px` and the full helpline label at `640px` and above. On the results screen there are three contextual call actions: the fixed button, the 1930 receipt and the Journey timeline.
 
 ---
 
 ## Accessibility and fallbacks
 
-- **Touch:** ≥48 px tap targets, responsive gutters (`clamp(1rem, 3.2vw, 2.5rem)`; 16 px at ≤359 px), 4 px grid (`--s1`…`--s7`), 2 px radius, `env(safe-area-inset-*)` padding.
-- **Text:** **A+** cycles 100% → 118% → 136% and persists in `pg.textScale`. Body text is Hind 1.0625 rem / 1.55 (Hindi 1.75 line-height); labels 0.75 rem; reference numbers and report text are IBM Plex Mono 0.875 rem. Headings use Teko with an Indic fallback and `overflow-wrap: break-word` so long Hindi words never push a column sideways.
-- **Language:** EN | हिं chips by default; Telugu and Tamil are behind flags and lazy-loaded. `document.documentElement.lang` follows the selected language.
-- **Focus:** moving to a new screen focuses its `h1` (`tabIndex=-1`). Only the current question, notices/toasts and the sr-only countdown use live regions. Everything is keyboard reachable with a visible 3 px focus ring.
-- **Motion:** one easing curve (`--ease`) and `--d1`…`--d3` (120 / 180 / 280 ms), a 320 ms heading strike and a 2500 ms linear send thread. Hover changes colour only; active controls move 1 px. The directional clipped page turn is the only transform-based transition. No spring, bounce, parallax or glowing status dots. Under `prefers-reduced-motion` every animation and transition is `none` and every final state is restored explicitly.
-- **Contrast:** all 15 audited pairs pass AA normal (≥4.5:1); the lowest is `ink-3 / surface-2` at 4.89:1. Colour is never the only signal — states also have words (`waiting`, `saved`, `skipped`, `current`) and numbered stations.
-- **Resilience:** `ScreenBoundary` wraps each screen with an “Start over” fallback; browser APIs are feature-detected and wrapped in `try/catch`; blocked `localStorage` falls back to an in-memory store for the session. No horizontal scroll at 320 / 360 / 390 / 430 / 768 / 1024 / 1280 / 1440 px and CLS ≤ 0.02.
+- **Touch:** tap targets are at least 44px in the final browser matrix; the minimal layer gives primary actions a 52px minimum height. Gutters respond with `clamp(1rem, 3.2vw, 2.5rem)`, narrowing to 16px on small phones; safe-area padding is wired into the dock.
+- **Text:** base body text is 17px / 1.55. **A+** cycles 100% → 118% → 136% and persists in `pg.textScale`; 118% computes to about 20.06px without clipping or horizontal scroll. Headings and buttons use Plus Jakarta Sans, running text uses Noto Sans, and references/tabular values use IBM Plex Mono with optional display and local preload.
+- **Language:** EN and हिं chips are enabled by default; `document.documentElement.lang` follows the selected language. The README documents the default experience only.
+- **Focus:** moving to a new screen focuses its `h1` (`tabIndex=-1`). Only the current question, notices/toasts and the sr-only countdown use live regions. Everything is keyboard reachable with a visible 3px focus ring.
+- **Motion:** the base stylesheet uses explicit property transitions and one easing curve; the active minimal layer sets `animation: none` and `transition: none`, preserving every final state. No spring, bounce, parallax or glowing status dots remain.
+- **Contrast:** all 36 audited pairs pass AA normal (≥4.5:1). The lowest daylight pair is `ink-3 / canvas` at 4.55:1. Colour is never the only signal — states also have words (`waiting`, `saved`, `skipped`, `current`) and numbered stations.
+- **Resilience:** `ScreenBoundary` wraps each screen with a “Start over” fallback; browser APIs are feature-detected and wrapped in `try/catch`; blocked `localStorage` falls back to an in-memory store for the session. No horizontal scroll or clipped text was observed at 320 / 360 / 375 / 390 / 430 / 640 / 768 / 1024 / 1280 / 1440 / 1920px in portrait or landscape.
 
 ---
 
 ## Privacy and safety
 
 - Nothing is uploaded by default. Extraction, storage and composition happen on the device.
-- `localStorage` is wrapped in `try/catch`; if it is blocked, the app uses an in-memory store and says so in the footer. Saved cases expire after 24 hours. **Clear all** removes the case, payments, acknowledgement number and all preference keys.
-- OTP/PIN/CVV/card values are removed before storage, not merely hidden.
+- `localStorage` is wrapped in `try/catch`; if it is blocked, the app uses an in-memory store and says so in the footer. Saved cases expire after 24 hours. **Clear everything** removes the case, payments, acknowledgement number and all preference keys.
+- OTP/PIN/CVV/card values and spaced secret groups are removed before storage, not merely hidden.
 - The 1930 acknowledgement number is kept only on this device; the app cannot verify it and warns on suspicious lengths.
 - e-Zero FIR is presented as a question for the police station, never as an automatic entitlement. No monetary threshold is asserted.
 - The official portal link goes to `cybercrime.gov.in`; the app never asks for portal credentials.
 - Server errors return JSON without logging transcripts or extracted field values.
-- **Gemini is connectivity-only.** The key is server-side (`GEMINI_API_KEY`), never in the client, source, tests, README, workflows, output or commits. The probe sends only the fixed text `Reply with exactly: OK`, accepts only an `OK` reply, and returns status — never model text or report content. With no key it returns `{"ok":false,"configured":false,"reason":"no_key"}`. All `/api/*` responses are `Cache-Control: no-store`.
+- WhatsApp sharing can include user-entered report details; that is a product tradeoff, not a code defect. The default flow keeps the full report on the page.
+
+**Gemini is connectivity-only.** The key is server-side (`GEMINI_API_KEY`), never in the client, source, tests, README, workflows, output or commits. The probe sends only the fixed text `Reply with exactly: OK`, accepts only an `OK` reply, and returns status — never model text or report content. With no key it returns `{"ok":false,"configured":false,"reason":"no_key"}`. All `/api/*` responses are `Cache-Control: no-store`.
 
 The app is a helper for **reporting**, not a recovery tool, legal service, or bank interface.
 
@@ -255,7 +278,7 @@ http://localhost:5000/?flags=quietMode:0,journey:1,whatsapp:0
 ```
 
 ```js
-localStorage.setItem('pg.flags', JSON.stringify({ telugu: true, quietMode: false }));
+localStorage.setItem('pg.flags', JSON.stringify({ quietMode: false, journey: true }));
 ```
 
 | Flag | Default | Effect |
@@ -264,10 +287,8 @@ localStorage.setItem('pg.flags', JSON.stringify({ telugu: true, quietMode: false
 | `multiPayment` | on | Add up to 10 payments with a running total |
 | `journey` | on | Case journey timeline and acknowledgement guidance |
 | `whatsapp` | on | Share the 1930 script only |
-| `telugu` | off | Telugu chip and lazy font (`// NEEDS NATIVE REVIEW`) |
-| `tamil` | off | Tamil chip and lazy font (`// NEEDS NATIVE REVIEW`) |
 | `llm` | off | Footer note for the legacy optional adapter |
-| `design`, `factFlight`, `sunWipe`, `bellTone`, `metrics` | mixed | Retained from earlier phases; the four-screen flow does not currently call these helpers |
+| `design`, `factFlight`, `sunWipe`, `bellTone`, `metrics` | mixed | Retained from earlier phases; the minimal layer suppresses decorative motion |
 
 Unknown flag names are ignored. No flag is required for the core intake flow.
 
@@ -335,65 +356,49 @@ Requests are limited to 16 KB; `/api/*` is rate-limited to 60 requests per minut
 
 ## Design system
 
-**Emergency Dispatch Docket** is a paper-and-ink system built for one urgent job. A numbered case spine and one ruled sheet carry the facts; ink marks actions, a single vermillion signal marks urgency and state, and a muted gold seal marks completed stations. The ground is static — no gradients, no atmosphere, no glass, no elevated cards. See [MASTER.md](MASTER.md) for the full thesis, dials and component rules.
+The shipped visual layer is a calm civic-fintech utility: `src/styles.css` defines the base tokens and `src/minimal.css` is loaded last as a small, reversible override. It keeps one centred surface, large readable type, restrained frosted glass and the emergency-red call action. Decorative ambient layers and motion are hidden by the minimal layer.
 
 | Token | Value | Role |
 | --- | --- | --- |
-| `--paper` | `#F4F1E8` | static newsprint ground |
-| `--surface`, `--surface-2` | `#FFFDF7`, `#EAE6D9` | one surface per region; inset rows |
-| `--ink`, `--ink-2`, `--ink-3` | `#151811`, `#474C40`, `#5F6455` | hierarchy by weight and tone |
-| `--rule`, `--rule-strong` | `#C9C4B5`, `#8E8878` | hairline rules and struck headings |
-| `--signal`, `--signal-on`, `--signal-wash`, `--seal` | `#C2391E`, `#FFF9F0`, `#FBEDE8`, `#7A5200` | 1930 bar, urgency, completed stations |
-| `--spine`, `--gutter`, `--page-max`, `--radius` | `13rem`, `clamp(1rem, 3.2vw, 2.5rem)`, `78rem`, `0.125rem` | shared desktop geometry |
-| `--ease`, `--d1`…`--d3` | `cubic-bezier(.2,.7,.2,1)`, `120 / 180 / 280 ms` | all motion |
+| `--canvas` | `#F8FAFC` (minimal: `#FFFFFF`) | Page ground |
+| `--surface`, `--surface-2` | `#FFFFFF`, `#F1F5F9` (minimal: translucent) | Cards and inset rows |
+| `--ink`, `--ink-2`, `--ink-3` | `#0F172A`, `#475569`, `#64748B` | Text hierarchy |
+| `--primary`, `--accent`, `--danger` | `#1E3A8A`, `#0F766E`, `#B91C1C` | Navy, teal and emergency red |
+| `--glass-line` | `rgba(255,255,255,0.68)` | Translucent control borders |
+| `--radius-card`, `--radius-field`, `--radius-pill` | `16px`, `12px`, `999px` (minimal card/field: `12px`/`10px`) | Shape |
+| `--ease-pop`, `--d1`…`--d3` | `cubic-bezier(0.22,1,0.36,1)`, `120 / 180 / 240ms` | Base motion tokens; minimal layer disables motion |
 
-Self-hosted fonts: **Teko** 500/600/700 for headings, wordmark and clock numerals; **Hind** 400/500/600/700 (Latin + Devanagari) for running text; **IBM Plex Mono** 400/500 for references, stations and tabular values. Faces are declared with `font-display: optional` and preloaded, so a late font cannot shift the sheet. Telugu/Tamil Noto subsets load lazily only when their flag/chip is selected. No external font request, no generic Inter/Space Grotesk look.
+Self-hosted fonts: **Plus Jakarta Sans** 500/600/700/800 for headings, buttons and badges; **Noto Sans** 400/500/600/700 (Latin + Devanagari) for running text; **IBM Plex Mono** 400/500 for references and tabular values. Faces are declared with `font-display: optional` and preloaded, so a late font cannot shift the layout. There is no external font request.
 
-Headings are `clamp(2.75rem, 10vw, 4.5rem) / 0.95`, section titles `1.5rem / 1.2`, countdown `clamp(3.5rem, 18vw, 5.25rem) / 0.82`; text is start-aligned and `color-scheme: light` is set. At ≥1024 px the shell becomes a two-column grid: a sticky numbered spine and a sheet with a left rule. Below that width the spine becomes a wrapped ruled strip and every band shares one left edge. No badges, kicker spam, glowing dots, nested cards, glassmorphism or decorative SVG widgets remain.
+The shell is centred and capped at `480px` on phones, `720px` from `640px` and `1120px` from `1025px` (`1140px` in case view). The topbar is sticky and frosted; the floating helpline button is fixed below the dock area and respects safe-area insets. At `640px` and above it shows the full helpline label; below that it shows `1930`.
 
-Contrast audit (`node scripts/contrast.mjs`) — 15/15 pass at ≥4.5:1:
+Contrast audit (`node scripts/contrast.mjs`) — **36/36 pass** at ≥4.5:1 across daylight and quiet palettes. The lowest pair is `day ink-3 / canvas` at 4.55:1.
 
-| Pair | Ratio |
-| --- | ---: |
-| ink / paper | 15.88:1 |
-| ink / surface | 17.64:1 |
-| ink / surface-2 | 14.37:1 |
-| ink-2 / paper | 7.83:1 |
-| ink-2 / surface | 8.69:1 |
-| ink-3 / paper | 5.40:1 |
-| ink-3 / surface | 6.00:1 |
-| ink-3 / surface-2 | 4.89:1 |
-| paper / ink (primary button) | 15.88:1 |
-| paper / signal (call bar) | 4.77:1 |
-| signal-on / signal | 5.15:1 |
-| signal / paper | 4.77:1 |
-| signal / surface | 5.30:1 |
-| signal / signal-wash | 4.72:1 |
-| ink / signal-wash | 15.70:1 |
-
-No animation library is used: CSS keyframes, a directional clipped page turn and linear progress rules only. The `kill-ai-slop` scan (`node .agents/skills/kill-ai-slop/scripts/scan.mjs src`) reports no signals; mono use is limited to references, stations and tabular values, and real links keep their underline. The genjutsu bundle supplied `paint`, `css-native`, `mobile-principles`, `ui-ux-pro-max` and `design-audit`; `motion-principles` and `tells` were absent from the installed modules, so the motion and slop checks were applied directly from `kill-ai-slop`.
+The old `kill-ai-slop` scanner is not available in this tree because its directory was removed upstream. The final pass relied on the CDP matrix, static source contracts and the contrast audit instead.
 
 ---
 
 ## Performance
 
-| Budget | Measured |
+| Budget | Measured at final commit |
 | --- | --- |
-| Initial JS ≤ 150 kB gzip | **90.31 kB gzip** (282.92 kB raw) |
-| Initial CSS ≤ 40 kB gzip | **5.55 kB gzip** main + ≈0.87 kB lazy chunks (25.34 kB raw main) |
-| Layout stability | CLS ≤ 0.02 at every tested width, including Hindi first paint |
-| Responsive | No horizontal scroll at 320 / 360 / 390 / 430 / 768 / 1024 / 1280 / 1440 px |
+| Initial JS ≤ 150 kB gzip | **94.41 kB gzip** (298.99 kB raw) |
+| Initial CSS ≤ 40 kB gzip | **7.88 kB gzip** main (37.72 kB raw) + ≈0.87 kB lazy chunks |
+| Responsive | No horizontal scroll or clipped text at 11 widths in both orientations |
+| Console/network | Zero errors in the final CDP audit |
 
-`ResultsPanel`, `FillAlong`, `EvidenceChecklist`, `Journey` and `HelpSheet` are `React.lazy` chunks. Design faces are bundled, declared with `font-display: optional` and preloaded at startup, so a late swap cannot move the sheet. There is no typing debounce. `/assets/*` is served immutable for one year; `index.html` is `no-cache, no-store, must-revalidate`.
+`ResultsPanel`, `FillAlong`, `EvidenceChecklist`, `Journey` and `HelpSheet` are `React.lazy` chunks. Design faces are bundled, declared with `font-display: optional` and preloaded at startup, so a late swap cannot move the layout. There is no typing debounce. `/assets/*` is served immutable for one year; `index.html` is `no-cache, no-store, must-revalidate`.
 
 ---
 
 ## Verification
 
 ```bash
-npm test                         # 128 tests across 14 files
+npm ci                           # install from package-lock.json
+npm test                         # 148 tests across 15 files
 npm run build                    # production bundle + gzip sizes
-node scripts/contrast.mjs        # 15/15 AA normal pairs
+node scripts/contrast.mjs        # 36/36 AA normal pairs
+git diff --check                 # clean
 bash scripts/verify.sh           # Docker build/health/extract/compose smoke test
 ```
 
@@ -403,29 +408,42 @@ bash scripts/verify.sh           # Docker build/health/extract/compose smoke tes
 bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 ```
 
-**GitHub Actions** (both last observed green on `d8c779b`; re-run after this redesign push):
+**GitHub Actions** config:
 
 - `ci.yml` — `npm ci` → `npm test` → `npm run build` → `bash scripts/verify.sh`.
 - `docker-publish.yml` — builds and pushes the image to GHCR on `main` and version tags. The image name is lowercased in a workflow step because GHCR rejects uppercase names.
 
-**Browser matrix** (headless Chrome via CDP, 348/348 checks): en at 320 / 360 / 390 / 430 / 768 / 1024 / 1280 / 1440 px and hi at 360 / 768 / 1280 px, typed Open → Tell → Check → Documents, both demos to Documents, heading focus, `tel:1930` 56 px bar, no horizontal scroll, ≥48 px targets, three receipts with PREPARED stamps, numbered spine, strike and forward/back page turns, focus ink line, no clipped text, aligned sheet/footer/clock edges, print/PDF, 1930-only share, isolated countdown, CLS ≤ 0.02 on a true first paint, burst auto-send and cancel, 136% large-text persistence, quiet mode, reduced motion (all animations `none`), offline after load, keyboard-only navigation, help-sheet focus trap, and zero console errors.
+**Final local CDP audit:** 322/322 checks passed after the last code commit. The audit used headless Chrome against the production preview and covered:
+
+- 320, 360, 375, 390, 430, 640, 768, 1024, 1280, 1440 and 1920px in portrait and landscape.
+- Exact English headline, centred shell, one muted footer note, no horizontal scroll, no clipped text, and ≥44px tap targets.
+- Floating `tel:1930` button with compact/full labels, safe-area bottom wiring, frosted topbar/cards/controls, and stable centering.
+- Full four-screen flow at phone and desktop widths, both demos, typing entry, burst auto-send, small-edit cancel, manual cancel and pause completion.
+- Timer semantics with both status controls and `#countdown-sr`; help-sheet focus restoration; reset; quiet mode; `A+` persistence; copy feedback; saved and corrupted case state.
+- Three stamped results cards and three contextual call links on the results screen.
+- Zero console errors and zero network failures.
+
+`npm ci` reported 11 advisories from the existing lockfile. They were not changed during this controlled pass.
 
 ---
 
-## Tested vs not tested
+## Verified and not verified
 
-**Tested**
-- Clean-clone `docker compose up --build` with no `.env`; root, health, extract and compose passed after every phase.
-- 128 vitest cases: engine, dialogue, compose, advice, burst, highlights, fill steps, render-to-string of every screen in en/hi, no-`SpeechRecognition` scan, string parity across en/hi/te/ta, storage preference persistence/clearing, journey acknowledgement warnings, LLM guards, plus 11 real HTTP tests for headers, no-key probe, extract, compose, 404, static shell, probe parsing and rate limiting.
-- Production build and gzip budgets; 15/15 contrast pairs; production `npm start` smoke check of root, health, extract, compose and `no_key` status.
-- The browser matrix described above, plus GitHub Actions CI and GHCR publish runs.
+**Verified in the final pass**
 
-**Not tested**
-- Wispr Flow dictation on a real device (headless Chrome has no dictation keyboard).
+- Clean install from `package-lock.json`; 148 tests; production build; 36 contrast pairs; clean `git diff --check`.
+- The static contracts for safe-area wiring, explicit transitions, exact English headline and current UI copy.
+- The 322-check CDP matrix above, including all listed widths, both orientations, the enabled default languages, and the complete workflow.
+- Aadhaar digits never appear in the rendered UI after a redaction attempt; malformed saved payments do not crash results.
+
+**Not verified / deployment notes**
+
+- Wispr Flow dictation on a real device; headless Chrome has no dictation keyboard.
 - Real 1930 / bank / cybercrime.gov.in / police interactions and real money-freeze outcomes.
-- Real speech output on a physical device or through a screen reader.
-- Android browsers and native Telugu/Tamil copy review (both stringsets are complete but marked `// NEEDS NATIVE REVIEW`).
-- A configured Gemini request (requires a local `GEMINI_API_KEY`); only the no-key path and the guarded adapter logic were exercised.
+- Physical speech output, screen-reader announcement order, or a physical notch's safe-area inset; CSS wiring and DOM semantics were verified in headless Chrome.
+- Android browsers and a configured Gemini request (only the no-key path and guarded adapter logic were exercised).
+- Reverse-proxy behavior behind `trust proxy` and opportunistic in-memory cleanup are deployment-dependent, not confirmed defects in the standalone server.
+- The removed slop scanner could not be rerun; static checks and the CDP matrix were used in its place.
 
 ---
 
@@ -437,10 +455,10 @@ bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 | Port `3000` already in use | Run `docker compose down`, or change the host port in `docker-compose.yml`. |
 | `/api/gemini-status` says `no_key` | Expected: no key is committed. Export `GEMINI_API_KEY` in the server process for a one-off local probe; Compose does not forward it. |
 | `/api/gemini-status` says `unexpected_response` | The probe reached the model but the reply was not `OK`. It is reported as a stable reason; no model text is echoed. |
-| No **Read aloud** button visible | Quiet mode is on by default. Tap **Quiet mode** in the header to turn it off. |
+| No **Read aloud** button visible | Quiet mode is on by default. Tap **Quiet** in the header to turn it off. |
 | Dictation does not appear | Start Wispr Flow or the keyboard mic key and dictate into the text box; the app has no microphone of its own. Plain typing works identically. |
 | App renders “Start over” | A `ScreenBoundary` caught a render error; check the console and use **Start over**. |
-| Fonts look different briefly | Fonts are bundled locally, preloaded and use `font-display: optional`; a late font is skipped rather than swapping into a settled layout. There is no external font request. |
+| Fonts look different briefly | Fonts are bundled locally and use `font-display: optional`; a late font is skipped rather than swapping into a settled layout. There is no external font request. |
 
 ---
 
@@ -449,10 +467,10 @@ bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 ```text
 src/
   App.jsx              four-screen shell, flow, auto-send, sounds, persistence
-  Countdown.jsx        isolated timer, linear rule, sr-only milestones
-  DictationZone.jsx    text box, underlines, chips, send rule, help sheet
-  Header.jsx           wordmark, EN/हिं, A+, quiet/speaker toggles
-  Rail.jsx             numbered case spine with station states
+  Countdown.jsx        isolated timer, gauge, sr-only milestones
+  DictationZone.jsx    text box, underlines, chips, send status, help sheet
+  Header.jsx           wordmark, language chips, A+, quiet toggle
+  Rail.jsx             case-status rail with field states
   ResultsPanel.jsx     lazy copy/read-aloud/print receipts
   FillAlong.jsx        lazy fill-along with persisted progress
   EvidenceChecklist.jsx lazy evidence reminders
@@ -470,15 +488,16 @@ src/
   advice.js            stop-now advice by scam type
   demo.js              two typed demos
   features.js          flags and enabled languages
-  fonts.js             static Teko/Hind/IBM Plex Mono + lazy te/ta
-  styles.css           Emergency Dispatch Docket tokens, layout, motion, print CSS
+  fonts.js             static Plus Jakarta Sans / Noto Sans / IBM Plex Mono
+  styles.css           base civic-fintech tokens, layout, transitions, print CSS
+  minimal.css          final restrained/frosted visual override
   uiStrings.js         re-export shim for shared UI copy
   shared/
     engine.js          pure extraction + redaction
-    dialogue.js        pure reducer
+    dialogue.js        pure reducer with normalized payments
     compose.js         fixed EN/HI output templates
     strings.js         merges all UI strings
-    uiStrings.js       docket UI copy (present in Docker runtime)
+    uiStrings.js       current UI copy (present in Docker runtime)
     schema.js          zod schemas and field order
 server/
   app.js               Express, helmet/CSP, no-store API, rate limit, static SPA
@@ -493,4 +512,4 @@ tests/                 vitest cases, including HTTP-level server.test.js
 .github/workflows/     ci.yml and docker-publish.yml
 ```
 
-`MASTER.md` at the repository root records the visual and interaction thesis, dials, tokens, responsive geometry and module status for the Emergency Dispatch Docket redesign.
+`MASTER.md` records the earlier Emergency Dispatch Docket thesis for historical context; the shipped interface is the minimal UI defined by `src/styles.css` plus `src/minimal.css`.

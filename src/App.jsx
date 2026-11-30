@@ -28,7 +28,6 @@ import Header from './Header.jsx';
 import Rail from './Rail.jsx';
 import DictationZone from './DictationZone.jsx';
 import ScreenBoundary from './ScreenBoundary.jsx';
-import AmbientBackdrop from './AmbientBackdrop.jsx';
 
 const ResultsPanel = lazy(() => import('./ResultsPanel.jsx'));
 const FillAlong = lazy(() => import('./FillAlong.jsx'));
@@ -477,7 +476,6 @@ export default function App() {
 
   return (
     <>
-      <AmbientBackdrop />
       <div className={state.phase === 'GREET' ? 'shell' : 'shell in-case'} data-quiet={quiet ? 'true' : 'false'}>
         <Header
           lang={lang}
@@ -499,7 +497,6 @@ export default function App() {
             {state.phase === 'GREET' ? (
               <div className="landing-grid">
                 <section className="landing-copy">
-                  <span className="context-badge">{t(lang, 'contextBadge')}</span>
                   <h1 ref={headingRef} tabIndex={-1} className="screen-title">{headingText}</h1>
                   <p className="hero-copy">{t(lang, 'productFrame')}</p>
                   <p className="sr-only">{t(lang, 'frameNote')}</p>

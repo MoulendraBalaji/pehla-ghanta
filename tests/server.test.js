@@ -88,6 +88,13 @@ describe('HTTP surface', () => {
     expect(html).toContain('Pehla Ghanta');
     expect(html).toContain('data-testid="app-root"');
   });
+
+  it('returns a plain-text 404 for a missing asset instead of the app shell', async () => {
+    const res = await fetch(`${base}/assets/definitely-missing-${Date.now()}.woff2`);
+    expect(res.status).toBe(404);
+    expect(res.headers.get('content-type')).toMatch(/^text\/plain/);
+    expect(await res.text()).not.toContain('<!doctype html');
+  });
 });
 
 // Declared last: the limiter is shared module state and stays tripped afterwards.

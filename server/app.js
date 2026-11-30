@@ -131,6 +131,11 @@ export function createApp() {
   );
   app.use(express.static(distDir, { index: false, dotfiles: 'deny', maxAge: 0 }));
 
+  // A missing bundle must not fall through to the SPA shell as HTML.
+  app.use('/assets', (_req, res) => {
+    res.status(404).type('text/plain').send('Not found');
+  });
+
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'not_found' });
     if (!fs.existsSync(indexPath)) {

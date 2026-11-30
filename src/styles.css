@@ -1156,21 +1156,19 @@ h3 {
 .footer-note { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--ink-3); max-width: 78ch; }
 .call-bar {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 50%;
+  bottom: calc(16px + var(--safe-bottom));
   z-index: 30;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  width: 100%;
-  max-width: 480px;
-  min-height: calc(56px + var(--safe-bottom));
-  margin: 0 auto;
-  padding: 0 20px var(--safe-bottom);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  min-height: 56px;
+  padding: 0 20px;
   border: 1px solid var(--glass-line);
-  border-radius: 24px 24px 0 0;
+  border-radius: var(--radius-pill);
   background-color: var(--glass-danger);
   color: var(--on-dock);
   font-family: var(--font-head);
@@ -1179,15 +1177,16 @@ h3 {
   line-height: 1.25;
   text-align: center;
   text-decoration: none;
+  transform: translateX(-50%);
   box-shadow: 0 14px 32px rgba(185, 28, 28, 0.32);
 }
 .call-bar:hover {
-  transform: translateY(-2px);
+  transform: translateX(-50%) translateY(-2px);
   filter: brightness(1.06);
   box-shadow: 0 18px 38px rgba(185, 28, 28, 0.4);
 }
 .call-bar:active {
-  transform: scale(0.98);
+  transform: translateX(-50%) scale(0.98);
   box-shadow: 0 8px 20px rgba(185, 28, 28, 0.28);
 }
 .call-bar:focus-visible { outline-color: #1e3a8a; }
@@ -1326,7 +1325,9 @@ input:focus { outline: 0; border-color: var(--accent); }
   .flow-strip { max-width: 560px; }
   .question { font-size: 1.5rem; }
   .call-bar {
-    padding: 0 24px var(--safe-bottom);
+    bottom: calc(20px + var(--safe-bottom));
+    min-height: 60px;
+    padding: 0 24px;
     white-space: nowrap;
   }
   .call-bar-short { display: none; }
@@ -1469,7 +1470,7 @@ input:focus { outline: 0; border-color: var(--accent); }
   .result-card.stamped::after { opacity: 1; transform: rotate(-2deg); }
   .understood-token { opacity: 1; transform: none; }
   button:hover, .action-button:hover, .portal-link:hover, .quick-call:hover { transform: none; }
-  .call-bar:hover, .call-bar:active { transform: none; }
+  .call-bar:hover, .call-bar:active { transform: translateX(-50%); }
 }
 
 input:focus-visible,

@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { extractAmount, extractFacts, extractIds, extractTime, redact } from '../src/shared/engine.js';
+
+// IST 15:30 on 30 Nov 2026
+const NOW = new Date('2026-11-30T10:00:00Z');
+
+describe('clock times', () => {
+  it('parses "N baje" without NaN', () => {
+    expect(extractTime('7 baje subah', NOW).label).toBe('7:00 AM IST');
+    expect(extractTime('10 baje', NOW).label).toBe('10:00 AM IST');
+    expect(extractTime('सात बजे', NOW)).toBeNull();
+    expect(extractTime('8 बजे शाम', NOW).label).toBe('8:00 PM IST');
+  });
+
+  it('always yields a valid timestamp for baje', () => {
+    expect(Number.isNaN(Date.parse(extractTime('7 baje subah', NOW).at))).toBe(false);
+  });
+
+  it('rejects impossible clock values', () => {
+    expect(extractTime('25:99', NOW)).toBeNull();
+    expect(extractTime('30 baje', NOW)).toBeNull();
+  });
+
+  it('never returns a time in the future', () => {
+    const threeAmIst = new Date('2026-11-30T21:30:00Z');
+    const result = extractTime('11:30 pm', threeAmIst);
+    expect(new Date(result.at).getTime()).toBeLessThanOrEqual(threeAmIst.getTime());
+  });
+});
+
+describe('amount is not confused with times or spoken digits', () => {
+  it('ignores the hour in "10 baje"', () => {
+    expect(extractAmount('maine 10 baje transfer kiya 4500')).toBe(4500);
+  });
+
+  it('keeps an amount that sits next to a relative time', () => {
+    expect(extractAmount('3 din pehle 25000 gaye')).toBe(25000);
+    expect(extractAmount('20 minutes pehle 5000 gaye')).toBe(5000);
+  });
+
+  it('does not read spoken digits as an amount', () => {
+    expect(extractAmount('one two three four five six')).toBeNull();
+  });
+
+  it('still reads real word amounts', () => {
+    expect(extractAmount('ek lakh pachaas hazaar rupaye')).toBe(150000);
+    expect(extractAmount('do hazaar rupees')).toBe(2000);
+  });
+});
+
+describe('Aadhaar guard', () => {
+  it('keeps a UPI ref that is explicitly labelled, even near "Aadhaar"', () => {
+    const ids = extractIds('UPI reference 412345678901 Aadhaar card verification call');
+    expect(ids.ref).toBe('412345678901');
+  });
+
+  it('still drops the number that Aadhaar labels', () => {
+    const ids = extractIds('aadhaar 123456789012 and UPI ref 412345678901');
+    expect(ids.ref).toBe('412345678901');
+    expect(ids.discardedAadhaar).toBe(true);
+  });
+
+  it('drops an unlabelled 12-digit number next to Aadhaar', () => {
+    const ids = extractIds('my aadhaar number is 123456789012');
+    expect(ids.ref).toBeNull();
+    expect(ids.discardedAadhaar).toBe(true);
+  });
+});
+
+describe('redaction', () => {
+  it('redacts "code" and "password" secrets', () => {
+    expect(redact('mera code 998877 unhone maanga').text).toContain('[REDACTED]');
+    expect(redact('mera code 998877 unhone maanga').text).not.toContain('998877');
+    expect(redact('password 884412').text).not.toContain('884412');
+  });
+
+  it('redacts digits spoken as words', () => {
+    expect(redact('my otp was one two three four five six').text).toBe('my otp was [REDACTED]');
+    expect(redact('pin is four three two one').text).toBe('pin is [REDACTED]');
+  });
+
+  it('does not redact ordinary sentences', () => {
+    expect(redact('he said one thing and two others').changed).toBe(false);
+    expect(redact('I sent 1200 rupees').text).toBe('I sent 1200 rupees');
+  });
+
+  it('never leaks a spoken secret into extracted fields', () => {
+    const facts = extractFacts('my pin is four three two one, sent 900 rupees', { now: NOW });
+    expect(facts.safeText).not.toMatch(/four three two one/);
+    expect(facts.fields.amount).toBe(900);
+  });
+});
+
+describe('postal PIN codes are not secrets', () => {
+  it('keeps "pin code 560001" and "पिन कोड 560001"', () => {
+    expect(redact('pin code 560001').text).toBe('pin code 560001');
+    expect(redact('पिन कोड 560001').text).toBe('पिन कोड 560001');
+  });
+});

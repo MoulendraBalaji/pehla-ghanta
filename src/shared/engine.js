@@ -43,6 +43,12 @@ const SCALES = Object.freeze({
   crore: 10000000, karod: 10000000, करोड़: 10000000,
 });
 
+// A bare number followed by one of these is a duration or a clock time, not money.
+const TIME_UNIT_TOKENS = new Set([
+  'minute', 'minutes', 'min', 'mins', 'hour', 'hours', 'hr', 'hrs', 'day', 'days',
+  'ghanta', 'ghante', 'din', 'baje', 'am', 'pm',
+  'मिनट', 'मिंट', 'घंटा', 'घंटे', 'दिन', 'बजे',
+]);
 const CURRENCY_TOKENS = new Set(['₹', 'rs', 'rs.', 'rupee', 'rupees', 'रुपये', 'रुपया', 'रुपय', 'रु', 'रु.']);
 const JOINERS = new Set(['and', 'अंद', 'और']);
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -135,7 +141,11 @@ export function extractAmount(input) {
   const flushRun = () => {
     if (!run.length) return;
     const value = wordsToValue(run);
-    if (value > 0) {
+    const countable = run.filter((token) => !CURRENCY_TOKENS.has(token) && !JOINERS.has(token));
+    // "one two three four" is a spoken digit string (an OTP or PIN), not 10 rupees.
+    const isDigitString = countable.length >= 3
+      && countable.every((token) => Object.prototype.hasOwnProperty.call(UNITS, token) && UNITS[token] < 10);
+    if (value > 0 && !isDigitString) {
       const hasScale = run.some((token) => SCALES[token]);
       candidates.push({ score: hasScale ? 9 : currencyHint ? 7 : 3, value });
     }
@@ -143,8 +153,7 @@ export function extractAmount(input) {
   };
 
   tokens.forEach((token, index) => {
-    const nearby = tokens.slice(Math.max(0, index - 2), index + 3).join(' ');
-    const looksTemporal = /(minute|hour|day|ago|pehle|पहले|मिनट|घंटे|घंटा|दिन|ghante?|din)/.test(nearby);
+    const looksTemporal = TIME_UNIT_TOKENS.has(tokens[index + 1] || '');
     if (/^\d[\d,]*(?:\.\d+)?$/.test(token)) {
       flushRun();
       const value = toNumber(token);
@@ -175,7 +184,9 @@ function istTimestamp(now, hours, minutes, meridiem, text) {
   if (meridiem === 'am' && hours === 12) hour = 0;
   if (!meridiem && /sham|evening|रात|night|शाम/.test(text) && hours < 12) hour += 12;
   const utc = Date.UTC(year, month, day, hour - 5, minutes - 30);
-  const stamp = new Date(utc);
+  let stamp = new Date(utc);
+  // Someone reporting "11:30 pm" at 3 am means last night, never a time in the future.
+  if (stamp.getTime() > now.getTime() + 5 * 60_000) stamp = new Date(stamp.getTime() - 86_400_000);
   const displayHour = hour % 12 || 12;
   const suffix = hour >= 12 ? 'PM' : 'AM';
   return {
@@ -225,10 +236,22 @@ export function extractTime(input, now = new Date()) {
     return { label, at: new Date(now.getTime() - ms).toISOString() };
   }
 
-  const clock = /(?:^|\s)(\d{1,2}):(\d{2})\s*(am|pm)?(?:\s|$)/i.exec(text)
-    || /(?:^|\s)(\d{1,2})\s*(?:baje|बजे)(?:\s*(am|pm|subah|sham|सुबह|शाम))?(?:\s|$)/i.exec(text);
-  if (clock) {
-    return istTimestamp(now, Number(clock[1]), Number(clock[2]), (clock[3] || '').toLowerCase() || null, text);
+  const colon = /(?:^|\s)(\d{1,2}):(\d{2})\s*(am|pm)?(?:\s|$)/i.exec(text);
+  if (colon) {
+    const hours = Number(colon[1]);
+    const minutes = Number(colon[2]);
+    if (hours > 23 || minutes > 59) return null;
+    return istTimestamp(now, hours, minutes, (colon[3] || '').toLowerCase() || null, text);
+  }
+  const baje = /(?:^|\s)(\d{1,2})\s*(?:baje|बजे)(?:\s*(am|pm|subah|sham|सुबह|शाम))?(?:\s|$)/i.exec(text);
+  if (baje) {
+    const hours = Number(baje[1]);
+    if (hours > 23) return null;
+    const word = (baje[2] || '').toLowerCase();
+    const meridiem = word === 'am' || word === 'subah' || word === 'सुबह' ? 'am'
+      : word === 'pm' || word === 'sham' || word === 'शाम' ? 'pm'
+        : null;
+    return istTimestamp(now, hours, 0, meridiem, text);
   }
   return null;
 }
@@ -240,6 +263,13 @@ const EMAIL_DOMAINS = /gmail|yahoo|outlook|hotmail|icloud|proton/i;
 
 export function collapseDigitGroups(input) {
   return String(input).replace(/(?<=\d)[\s-]+(?=\d)/g, '');
+}
+
+function lastMatchEnd(text, pattern) {
+  const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
+  let end = -1;
+  for (const match of text.matchAll(new RegExp(pattern.source, flags))) end = match.index + match[0].length;
+  return end;
 }
 
 export function extractIds(input) {
@@ -258,8 +288,15 @@ export function extractIds(input) {
     const start = (match.index || 0) + match[0].indexOf(digits);
     const context = text.slice(Math.max(0, start - 45), Math.min(text.length, start + digits.length + 45));
     if (AADHAAR_WORDS.test(context)) {
-      result.discardedAadhaar = true;
-      continue;
+      const before = text.slice(0, start);
+      const aadhaarEnd = lastMatchEnd(before, AADHAAR_WORDS);
+      const refEnd = lastMatchEnd(before, REF_WORDS);
+      const aadhaarLabels = aadhaarEnd >= 0 && start - aadhaarEnd <= 12;
+      const refLabels = refEnd > aadhaarEnd && start - refEnd <= 20;
+      if (aadhaarLabels || !refLabels) {
+        result.discardedAadhaar = true;
+        continue;
+      }
     }
     const nearRef = REF_WORDS.test(context);
     const nearPhone = PHONE_WORDS.test(context);
@@ -365,17 +402,29 @@ export function detectScamType(input) {
 // amount like "5000 rupees" is not mistaken for a secret.
 const looseOtp = /((?<![\p{L}\p{M}])(?:otp|one time password|ओटीपी)(?![\p{L}\p{M}])[^\d]{0,40}?)(?<![\p{L}\p{M}])(\d{3,12})(?!\d)(?!\s*(?:₹|rs\.?|rupees?|रुपये?|रु\.?))/giu;
 
+const DIGIT_WORD = '(?:zero|one|two|three|four|five|six|seven|eight|nine|shunya|ek|do|teen|chaar|char|paanch|panch|chhe|chheh|saat|aath|nau|शून्य|एक|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ)';
+const spokenSecret = new RegExp(
+  `((?<![\\p{L}\\p{M}])(?:otp|pin|cvv|passcode|password|(?<!\\bpin\\s)code|ओटीपी|पिन|सीवीवी|(?<!पिन\\s)कोड)(?![\\p{L}\\p{M}])[^\\d]{0,30}?)(?<![\\p{L}\\p{M}])(?:${DIGIT_WORD}(?:\\s+|$)){3,12}`,
+  'giu',
+);
+
 export function redact(input = '') {
   let text = normalize(input);
   let changed = false;
   const warnings = [];
-  const otpPattern = /(^|[\s,;:])(otp|one time password|pin|cvv|ओटीपी|पिन|सीवीवी)([\s:=]*(?:is|है)?[\s:=]*)(\d{3,12})(?!\d)/gi;
+  const otpPattern = /(^|[\s,;:])(otp|one time password|verification code|passcode|password|(?<!\bpin\s)code|pin|cvv|ओटीपी|(?<!पिन\s)कोड|पासवर्ड|पिन|सीवीवी)([\s:=]*(?:is|है)?[\s:=]*)(\d{3,12})(?!\d)/gi;
   text = text.replace(otpPattern, (_all, prefix, keyword) => {
     changed = true;
     return `${prefix}${keyword} [REDACTED]`;
   });
   text = text.replace(looseOtp, (all, prefix) => {
     if (/[.!?]|\b(?:ref|reference|upi|txn|transaction|pin|cvv|card)\b/i.test(prefix)) return all;
+    changed = true;
+    return `${prefix}[REDACTED]`;
+  });
+
+  text = text.replace(spokenSecret, (all, prefix) => {
+    if (/[.!?]/.test(prefix)) return all;
     changed = true;
     return `${prefix}[REDACTED]`;
   });

@@ -78,9 +78,9 @@ The last code pass kept the four-screen flow, architecture, branding and palette
 
 - Corrected countdown semantics: `role="timer" aria-live="off"` is on the numeric value only, the section keeps its `aria-label`, the screen-reader milestone region remains, and the sound/reset controls stay visible.
 - Replaced blanket `transition: all` rules with explicit `transform`, `box-shadow`, `background-color`, `border-color`, `color` and `filter` transitions. The active minimal layer still suppresses motion.
-- Added `env(safe-area-inset-bottom, 0px)` through `--safe-bottom` to the dock spacing and floating call button. Centering, `translateX(-50%)`, responsive labels and `tel:1930` are unchanged.
+- Kept the 1930 call dock as a centered floating pill with `env(safe-area-inset-bottom, 0px)` safe-area spacing, `translateX(-50%)` centering, responsive labels and `tel:1930` unchanged.
 - Kept all three contextual `tel:1930` actions on the results screen and added an accessible call label to the Journey link.
-- Added restrained frosted glass to the top navigation, cards, interactive controls, textarea and floating helpline button. Emergency red remains red.
+- Added restrained frosted glass to the top navigation, cards, interactive controls, textarea and the floating helpline dock. Emergency red remains red.
 - Fixed responsive typography and spacing: the compact-phone rule now ends at `384px`, the textarea reserves room for the mic button, and the base body size is 17px.
 - Corrected the Help Sheet close action to the existing **Cancel** string and exposed Journey completion state with `aria-pressed`.
 - Fixed the read-aloud control so it shows **Stop reading** while speech is active.
@@ -367,11 +367,11 @@ The shipped visual layer is a calm civic-fintech utility: `src/styles.css` defin
 | `--radius-card`, `--radius-field`, `--radius-pill` | `16px`, `12px`, `999px` (minimal card/field: `12px`/`10px`) | Shape |
 | `--ease-pop`, `--d1`…`--d3` | `cubic-bezier(0.22,1,0.36,1)`, `120 / 180 / 240ms` | Base motion tokens; minimal layer disables motion |
 
-Self-hosted fonts: **Plus Jakarta Sans** 500/600/700/800 for headings, buttons and badges; **Noto Sans** 400/500/600/700 (Latin + Devanagari) for running text; **IBM Plex Mono** 400/500 for references and tabular values. Faces are declared with `font-display: optional` and preloaded, so a late font cannot shift the layout. There is no external font request.
+Self-hosted fonts via Fontsource CSS: **Plus Jakarta Sans** 700 (Latin preload) for headings/buttons/badges, **Noto Sans** 400 (Latin preload) for body text, **Noto Sans Devanagari** 400/600 loaded dynamically for Hindi, **Noto Sans Telugu/Tamil** 400 loaded dynamically for those languages, and **IBM Plex Mono** 400 for references/tabular values. Fontsource faces keep `font-display: swap` and unicode-range subsets; metric-adjusted local fallbacks reduce layout shift.
 
-The shell is centred and capped at `480px` on phones, `720px` from `640px` and `1120px` from `1025px` (`1140px` in case view). The topbar is sticky and frosted; the floating helpline button is fixed below the dock area and respects safe-area insets. At `640px` and above it shows the full helpline label; below that it shows `1930`.
+The shell is centred and capped at `480px` on phones, `720px` from `640px` and `1120px` from `1025px` (`1140px` in case view). The topbar is sticky and frosted; the 1930 helpline is a fixed centered pill dock above the bottom safe area. At `640px` and above it shows the full helpline label; below that it shows `1930`.
 
-Contrast audit (`node scripts/contrast.mjs`) — **36/36 pass** at ≥4.5:1 across daylight and quiet palettes. The lowest pair is `day ink-3 / canvas` at 4.55:1.
+Contrast audit (`node scripts/contrast.mjs`) — **50/50 pass** at ≥4.5:1 across daylight and quiet palettes.
 
 The final pass relied on the CDP matrix, static source contracts and the contrast audit instead.
 
@@ -379,14 +379,14 @@ The final pass relied on the CDP matrix, static source contracts and the contras
 
 ## Performance
 
-| Budget | Measured at final commit |
+| Budget | Measured (current build) |
 | --- | --- |
-| Initial JS ≤ 150 kB gzip | **94.41 kB gzip** (298.99 kB raw) |
-| Initial CSS ≤ 40 kB gzip | **7.88 kB gzip** main (37.72 kB raw) + ≈0.87 kB lazy chunks |
+| Initial JS ≤ 150 kB gzip | **93.34 kB gzip** (296.13 kB raw) |
+| Initial CSS ≤ 40 kB gzip | **8.06 kB gzip** main (37.71 kB raw) + small lazy chunks |
 | Responsive | No horizontal scroll or clipped text at 11 widths in both orientations |
 | Console/network | Zero errors in the final CDP audit |
 
-`ResultsPanel`, `FillAlong`, `EvidenceChecklist`, `Journey` and `HelpSheet` are `React.lazy` chunks. Design faces are bundled, declared with `font-display: optional` and preloaded at startup, so a late swap cannot move the layout. There is no typing debounce. `/assets/*` is served immutable for one year; `index.html` is `no-cache, no-store, must-revalidate`.
+`ResultsPanel`, `FillAlong`, `EvidenceChecklist`, `Journey` and `HelpSheet` are `React.lazy` chunks. Design faces are bundled via Fontsource with `font-display: swap`; only Plus Jakarta Sans 700 and Noto Sans 400 Latin are preloaded, and Hindi/Indic faces load on demand. There is no typing debounce. `/assets/*` is served immutable for one year; missing `/assets/*` paths return plain-text 404 (not SPA HTML); `index.html` is `no-cache, no-store, must-revalidate`.
 
 ---
 
@@ -394,9 +394,10 @@ The final pass relied on the CDP matrix, static source contracts and the contras
 
 ```bash
 npm ci                           # install from package-lock.json
-npm test                         # 144 tests across 15 files
+npm test                         # 161 tests across 15 files
 npm run build                    # production bundle + gzip sizes
-node scripts/contrast.mjs        # 36/36 AA normal pairs
+node scripts/contrast.mjs        # 50/50 AA normal pairs
+node scripts/glass-budget.mjs    # backdrop-filter budget
 git diff --check                 # clean
 bash scripts/verify.sh           # Docker build/health/extract/compose smoke test
 ```

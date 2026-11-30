@@ -68,10 +68,16 @@ const TIME_CHIPS = Object.freeze([
   { id: 'yesterday', labelKey: 'chipYesterday', value: 'yesterday' },
 ]);
 
-function fieldValue(value, lang) {
+function fieldValue(value, field, lang) {
   if (value === null || value === undefined || value === '') return t(lang, 'pending');
-  if (typeof value === 'object') return value.label || value.at || t(lang, 'pending');
-  return String(value);
+  if (field === 'amount') {
+    const amount = Number(value);
+    if (Number.isFinite(amount)) return `₹${amount.toLocaleString('en-IN')}`;
+  }
+  const text = typeof value === 'object'
+    ? (value.label || value.at || t(lang, 'pending'))
+    : String(value);
+  return text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
 }
 
 export default function App() {
@@ -624,7 +630,7 @@ export default function App() {
                             <span className="review-icon" aria-hidden="true">{FIELD_ICONS[field]}</span>
                             <span className="review-label">{t(lang, FIELD_LABEL_KEYS[field])}</span>
                           </th>
-                          <td className="review-value">{fieldValue(state.fields[field], lang)}</td>
+                          <td className="review-value">{fieldValue(state.fields[field], field, lang)}</td>
                           <td className="review-action">
                             <button
                               type="button"

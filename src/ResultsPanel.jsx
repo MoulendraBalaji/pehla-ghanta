@@ -93,11 +93,10 @@ export default function ResultsPanel({ fields, lang = 'en', payments = [], silen
           <pre className="result-text">{texts.call1930}</pre>
           <div className="card-actions">
             {!silent && (
-              <button type="button" className="action-button btn-teal" onClick={handleRead}>
+              <button type="button" className="action-button btn-teal full-width" onClick={handleRead}>
                 {t(lang, reading ? 'stopReading' : 'readScript')}
               </button>
             )}
-            <a className="action-button btn-crimson" href="tel:1930">{t(lang, 'call1930')}</a>
           </div>
           {noVoice && <p className="notice">{t(lang, 'noVoice')}</p>}
         </article>

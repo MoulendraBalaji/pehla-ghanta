@@ -1,6 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import createApp from '../server/app.js';
-import { interpretProbe } from '../server/geminiPing.js';
 
 let server;
 let base;
@@ -22,8 +21,6 @@ function postJson(path, data) {
 }
 
 beforeAll(async () => {
-  // The no-key path must be deterministic regardless of the developer's shell.
-  vi.stubEnv('GEMINI_API_KEY', '');
   server = await new Promise((resolve) => {
     const instance = createApp().listen(0, '127.0.0.1', () => resolve(instance));
   });
@@ -33,7 +30,6 @@ beforeAll(async () => {
 afterAll(async () => {
   server.closeIdleConnections?.();
   await new Promise((resolve) => server.close(resolve));
-  vi.unstubAllEnvs();
 });
 
 describe('HTTP surface', () => {
@@ -45,14 +41,6 @@ describe('HTTP surface', () => {
     expect(res.headers.get('x-powered-by')).toBeNull();
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('content-security-policy')).toMatch(/form-action 'none'/);
-  });
-
-  it('reports the no-key probe without echoing a model or any text', async () => {
-    const res = await jsonRequest('/api/gemini-status');
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: false, configured: false, reason: 'no_key' });
-    expect(res.body).not.toHaveProperty('model');
-    expect(res.body).not.toHaveProperty('text');
   });
 
   it('extracts a reference without a key or a network call', async () => {
@@ -99,24 +87,6 @@ describe('HTTP surface', () => {
     const html = await res.text();
     expect(html).toContain('Pehla Ghanta');
     expect(html).toContain('data-testid="app-root"');
-  });
-});
-
-describe('Gemini probe parsing', () => {
-  const reply = (text) => ({ candidates: [{ content: { parts: [{ text }] } }] });
-
-  it('accepts the exact OK reply and returns no model-controlled text', () => {
-    expect(interpretProbe(reply('OK'))).toEqual({ ok: true });
-  });
-
-  it('rejects a reply that adds text beyond the probe answer', () => {
-    const result = interpretProbe(reply('OK — here is your account summary'));
-    expect(result).toEqual({ ok: false, reason: 'unexpected_response' });
-    expect(result).not.toHaveProperty('text');
-  });
-
-  it('rejects an empty reply', () => {
-    expect(interpretProbe({ candidates: [] })).toEqual({ ok: false, reason: 'empty_response' });
   });
 });
 

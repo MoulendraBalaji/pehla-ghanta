@@ -129,9 +129,9 @@ Browser                         Server (optional for core flow)
 ───────                         ─────────────────────────────────
 React 18 UI                     Express 4 + helmet + compression
   ├─ App.jsx (four-screen shell)  ├─ GET  /api/health
-  ├─ Countdown.jsx (own timer)    ├─ GET  /api/gemini-status
-  ├─ DictationZone.jsx            ├─ POST /api/extract  → same engine
-  ├─ Header / Rail / ScreenBoundary└ POST /api/compose  → same templates
+  ├─ Countdown.jsx (own timer)    ├─ POST /api/extract  → same engine
+  ├─ DictationZone.jsx            └─ POST /api/compose  → same templates
+  ├─ Header / Rail / ScreenBoundary
   ├─ speech.js (copy + tap-to-speak only)
   ├─ ResultsPanel / FillAlong / EvidenceChecklist / Journey (lazy)
   └─ storage.js / storagePrefs.js
@@ -263,7 +263,7 @@ A fixed `tel:1930` button is available on every screen. It shows the compact num
 - Server errors return JSON without logging transcripts or extracted field values.
 - WhatsApp sharing can include user-entered report details; that is a product tradeoff, not a code defect. The default flow keeps the full report on the page.
 
-**Gemini is connectivity-only.** The key is server-side (`GEMINI_API_KEY`), never in the client, source, tests, README, workflows, output or commits. The probe sends only the fixed text `Reply with exactly: OK`, accepts only an `OK` reply, and returns status — never model text or report content. With no key it returns `{"ok":false,"configured":false,"reason":"no_key"}`. All `/api/*` responses are `Cache-Control: no-store`.
+All `/api/*` responses are `Cache-Control: no-store`.
 
 The app is a helper for **reporting**, not a recovery tool, legal service, or bank interface.
 
@@ -301,15 +301,13 @@ All are optional; the app starts with none. The server reads **process environme
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `3000` | Server listen port; Compose publishes host `3000` to container `3000`. |
-| `GEMINI_API_KEY` | empty | Enables the server-only connectivity probe. No key means no network call. |
-| `GEMINI_MODEL` | `gemini-2.0-flash` | Model used by the probe. |
 | `LLM_API_KEY` | empty | Legacy optional server-side adapter for `bank`, `ref`, `scammer`, `scamType`; off by default. |
 | `LLM_ENDPOINT` | OpenAI chat completions | OpenAI-compatible endpoint for that adapter. |
 | `LLM_MODEL` | `gpt-4o-mini` | Model name for that adapter. |
 
 The legacy adapter has a 6-second timeout, accepts only a strict zod patch, refuses digit runs absent from the transcript, never fills `amount` or `when`, never overwrites an engine-found field, and silently falls back to engine output on failure. It is not used by the UI.
 
-`docker-compose.yml` does not forward keys, so `/api/gemini-status` reports `no_key` under Compose. A fresh clone needs no `.env`.
+`docker-compose.yml` does not forward API keys, so the optional adapter is off under Compose. A fresh clone needs no `.env`.
 
 ---
 
@@ -319,7 +317,6 @@ Both POST endpoints are zod-validated and call the same pure engine as the brows
 
 ```bash
 curl -s http://localhost:3000/api/health
-curl -s http://localhost:3000/api/gemini-status
 
 curl -s -X POST http://localhost:3000/api/extract \
   -H 'Content-Type: application/json' \
@@ -348,7 +345,7 @@ Representative extract response:
 }
 ```
 
-A `now` field may be supplied in the extract request to make relative times deterministic in tests. `/api/gemini-status` returns `configured`, `ok`, `model` when configured, and — only on failure — a stable `reason`/`status`. It never reflects the model's reply; an answer other than `OK` becomes `unexpected_response`.
+A `now` field may be supplied in the extract request to make relative times deterministic in tests.
 
 Requests are limited to 16 KB; `/api/*` is rate-limited to 60 requests per minute per IP; static assets are not rate-limited. Handlers have an 8-second timeout and `Cache-Control: no-store`. Helmet CSP allows only self-hosted scripts/styles/fonts, inline styles, data images and blob media, and disallows form submissions. Unknown API routes return JSON 404; errors return JSON without logging transcripts or field values.
 
@@ -395,7 +392,7 @@ The old `kill-ai-slop` scanner is not available in this tree because its directo
 
 ```bash
 npm ci                           # install from package-lock.json
-npm test                         # 148 tests across 15 files
+npm test                         # 144 tests across 15 files
 npm run build                    # production bundle + gzip sizes
 node scripts/contrast.mjs        # 36/36 AA normal pairs
 git diff --check                 # clean
@@ -431,7 +428,7 @@ bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 
 **Verified in the final pass**
 
-- Clean install from `package-lock.json`; 148 tests; production build; 36 contrast pairs; clean `git diff --check`.
+- Clean install from `package-lock.json`; 144 tests; production build; 36 contrast pairs; clean `git diff --check`.
 - The static contracts for safe-area wiring, explicit transitions, exact English headline and current UI copy.
 - The 322-check CDP matrix above, including all listed widths, both orientations, the enabled default languages, and the complete workflow.
 - Aadhaar digits never appear in the rendered UI after a redaction attempt; malformed saved payments do not crash results.
@@ -441,7 +438,7 @@ bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 - Wispr Flow dictation on a real device; headless Chrome has no dictation keyboard.
 - Real 1930 / bank / cybercrime.gov.in / police interactions and real money-freeze outcomes.
 - Physical speech output, screen-reader announcement order, or a physical notch's safe-area inset; CSS wiring and DOM semantics were verified in headless Chrome.
-- Android browsers and a configured Gemini request (only the no-key path and guarded adapter logic were exercised).
+- Android browsers and a configured LLM adapter (only guarded adapter logic was exercised).
 - Reverse-proxy behavior behind `trust proxy` and opportunistic in-memory cleanup are deployment-dependent, not confirmed defects in the standalone server.
 - The removed slop scanner could not be rerun; static checks and the CDP matrix were used in its place.
 
@@ -453,8 +450,6 @@ bash -lc 'export PATH="$HOME/bin:$PATH"; bash scripts/verify.sh'
 | --- | --- |
 | `The command 'docker' could not be found in this WSL 2 distro` on Windows | Use the shim described in [Verification](#verification), or run the smoke test from Git Bash. |
 | Port `3000` already in use | Run `docker compose down`, or change the host port in `docker-compose.yml`. |
-| `/api/gemini-status` says `no_key` | Expected: no key is committed. Export `GEMINI_API_KEY` in the server process for a one-off local probe; Compose does not forward it. |
-| `/api/gemini-status` says `unexpected_response` | The probe reached the model but the reply was not `OK`. It is reported as a stable reason; no model text is echoed. |
 | No **Read aloud** button visible | Quiet mode is on by default. Tap **Quiet** in the header to turn it off. |
 | Dictation does not appear | Start Wispr Flow or the keyboard mic key and dictate into the text box; the app has no microphone of its own. Plain typing works identically. |
 | App renders “Start over” | A `ScreenBoundary` caught a render error; check the console and use **Start over**. |
@@ -501,13 +496,11 @@ src/
     schema.js          zod schemas and field order
 server/
   app.js               Express, helmet/CSP, no-store API, rate limit, static SPA
-  geminiPing.js        server-only strict connectivity probe, no model echo
   index.js             listener and graceful shutdown with idle-close
   llm.js / llmUtils.js legacy optional guarded adapter, exact-run grounding
 scripts/
   verify.sh            Docker smoke test
   contrast.mjs         WCAG contrast audit
-  gemini-check.mjs     local probe (prints status only)
 tests/                 vitest cases, including HTTP-level server.test.js
 .github/workflows/     ci.yml and docker-publish.yml
 ```

@@ -8,7 +8,6 @@ import { composeAll } from '../src/shared/compose.js';
 import { extractFacts } from '../src/shared/engine.js';
 import { composeRequestSchema, extractRequestSchema } from '../src/shared/schema.js';
 import { augmentWithLLM } from './llm.js';
-import { registerGeminiPing } from './geminiPing.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const distDir = path.resolve(here, '../dist');
@@ -101,7 +100,6 @@ export function createApp() {
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', name: 'pehla-ghanta' });
   });
-  registerGeminiPing(app);
 
   app.post('/api/extract', async (req, res, next) => {
     const parsed = extractRequestSchema.safeParse(req.body);

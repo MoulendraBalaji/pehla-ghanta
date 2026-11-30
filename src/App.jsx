@@ -122,6 +122,7 @@ export default function App() {
   const inputRef = useRef(null);
   const headingRef = useRef(null);
   const summaryRef = useRef(null);
+  const callBarRef = useRef(null);
   const demoTimer = useRef(null);
   const phaseRef = useRef(state.phase);
   const currentRef = useRef(state.current);
@@ -166,6 +167,22 @@ export default function App() {
   useEffect(() => {
     loadLanguageFont(lang).catch(() => {});
   }, [lang]);
+
+  // Returning from the dialer can leave the call link focused (and visually
+  // "glowing"). Clear that state on touch so the pill rests like any other
+  // control until the user deliberately focuses it again.
+  useEffect(() => {
+    const clearCallFocus = () => {
+      const bar = callBarRef.current;
+      if (bar && document.activeElement === bar) bar.blur();
+    };
+    document.addEventListener('visibilitychange', clearCallFocus);
+    window.addEventListener('pageshow', clearCallFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', clearCallFocus);
+      window.removeEventListener('pageshow', clearCallFocus);
+    };
+  }, []);
 
   useEffect(() => {
     phaseRef.current = state.phase;
@@ -780,7 +797,15 @@ export default function App() {
           {features.llm && <p className="sr-only">{t(lang, 'llmNote')}</p>}
         </footer>
 
-        <a className="call-bar" href="tel:1930" aria-label={t(lang, 'call1930Bar')}>
+        <a
+          className="call-bar"
+          href="tel:1930"
+          aria-label={t(lang, 'call1930Bar')}
+          ref={callBarRef}
+          onClick={(event) => {
+            if (window.matchMedia?.('(hover: none)').matches) event.currentTarget.blur();
+          }}
+        >
           <svg className="phone-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none">
             <path d="M6.5 3.5h3l1.2 4-2 1.4a12 12 0 0 0 6.4 6.4l1.4-2 4 1.2v3c0 1.1-.9 2-2 2A16.5 16.5 0 0 1 4.5 5.5c0-1.1.9-2 2-2Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
           </svg>

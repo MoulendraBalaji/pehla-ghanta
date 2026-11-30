@@ -238,13 +238,7 @@ a { color: inherit; }
 button, .action-button, .portal-link, .quick-call, .call-bar {
   transition:
     background-color var(--d2) var(--ease-pop),
-    border-color var(--d2) var(--ease-pop),
-    transform var(--d2) var(--ease-pop),
-    opacity var(--d2) var(--ease-pop);
-}
-button:hover:not(:disabled), .action-button:hover, .portal-link:hover, .quick-call:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-lift);
+    transform var(--d2) var(--ease-pop);
 }
 button:active:not(:disabled), .action-button:active, .quick-call:active {
   transform: scale(0.98);
@@ -254,8 +248,17 @@ button:active:not(:disabled), .action-button:active, .quick-call:active {
   display: inline-block;
   transition: transform var(--d2) var(--ease-pop);
 }
-button:hover .cta-arrow, .action-button:hover .cta-arrow, .portal-link:hover .cta-arrow {
-  transform: translateX(4px);
+
+/* Touch browsers keep :hover latched after a tap. Lift effects are limited to
+   precise pointers so controls cannot stay stuck or repaint after a tap. */
+@media (hover: hover) and (pointer: fine) {
+  button:hover:not(:disabled), .action-button:hover, .portal-link:hover, .quick-call:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-lift);
+  }
+  button:hover .cta-arrow, .action-button:hover .cta-arrow, .portal-link:hover .cta-arrow {
+    transform: translateX(4px);
+  }
 }
 
 /* Ambient chronograph backdrop ------------------------------------------- */
@@ -285,13 +288,20 @@ html[data-quiet='true'] .ambient-lines { opacity: 0.2; }
   );
   background-repeat: no-repeat;
 }
-.topbar:hover, .topbar:focus-within,
-.call-bar:hover, .call-bar:focus-visible,
-.review-row:hover, .review-row:focus-within,
-.result-card:hover, .result-card:focus-within,
-.fill-row:hover, .fill-row:focus-within,
-.journey-step:hover, .journey-step:focus-within {
+.topbar:focus-within,
+.call-bar:focus-visible,
+.review-row:focus-within,
+.result-card:focus-within,
+.fill-row:focus-within,
+.journey-step:focus-within {
   --glass-spec-opacity: 0.26;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .topbar:hover, .call-bar:hover, .review-row:hover,
+  .result-card:hover, .fill-row:hover, .journey-step:hover {
+    --glass-spec-opacity: 0.26;
+  }
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -303,6 +313,19 @@ html[data-quiet='true'] .ambient-lines { opacity: 0.2; }
     -webkit-backdrop-filter: var(--glass-blur-row);
     backdrop-filter: var(--glass-blur-row);
   }
+}
+
+/* Blur is expensive on phones, especially on the fixed dock and sticky bar.
+   Coarse pointers get the same solid surfaces without the compositing cost. */
+@media (hover: none), (pointer: coarse) {
+  html .topbar, html .call-bar, html .review-row,
+  html .result-card, html .fill-row, html .journey-step {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: var(--surface-2);
+  }
+  html .call-bar { background-color: var(--dock-bg); }
+  .wave-a, .wave-b { animation: none; }
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -1192,16 +1215,17 @@ h3 {
   transform: translateX(-50%);
   box-shadow: 0 14px 32px rgba(185, 28, 28, 0.32);
 }
-.call-bar:hover {
-  transform: translateX(-50%) translateY(-2px);
-  filter: brightness(1.06);
-  box-shadow: 0 18px 38px rgba(185, 28, 28, 0.4);
-}
 .call-bar:active {
   transform: translateX(-50%) scale(0.98);
   box-shadow: 0 8px 20px rgba(185, 28, 28, 0.28);
 }
 .call-bar:focus-visible { outline-color: #1e3a8a; }
+@media (hover: hover) and (pointer: fine) {
+  .call-bar:hover {
+    transform: translateX(-50%) translateY(-2px);
+    box-shadow: 0 18px 38px rgba(185, 28, 28, 0.4);
+  }
+}
 .call-bar-short { display: inline; }
 .call-bar-full { display: none; }
 .phone-icon {
@@ -1209,10 +1233,6 @@ h3 {
   width: 18px;
   height: 18px;
   opacity: 0.9;
-}
-@keyframes phone-pulse {
-  0%, 100% { transform: scale(1); opacity: 0.9; }
-  50% { transform: scale(1.09); opacity: 1; }
 }
 
 /* Sheet, fallback and inputs ---------------------------------------------- */
@@ -1308,7 +1328,6 @@ input:focus { outline: 0; border-color: var(--accent); }
   .wave-a { animation: wave-a 3.2s ease-in-out infinite alternate; }
   .wave-b { animation: wave-b 4.4s ease-in-out infinite alternate; }
   .send-fill { animation: fill-rule 2500ms linear forwards; }
-  .phone-icon { animation: phone-pulse 2.4s ease-in-out infinite; }
   .sheet { animation: sheet-in var(--d3) var(--ease-pop) both; }
   .result-card.stamped::after { animation: stamp-down var(--d2) var(--ease-pop) both; }
   .understood-token { animation: token-fade 140ms ease-out both; }

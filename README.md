@@ -77,10 +77,10 @@ npm start                                 # serves dist/ on http://localhost:300
 The last code pass kept the four-screen flow, architecture, branding and palette intact and made only targeted fixes:
 
 - Corrected countdown semantics: `role="timer" aria-live="off"` is on the numeric value only, the section keeps its `aria-label`, the screen-reader milestone region remains, and the sound/reset controls stay visible.
-- Replaced blanket `transition: all` rules with explicit `transform`, `box-shadow`, `background-color`, `border-color`, `color` and `filter` transitions. The active minimal layer still suppresses motion.
+- Replaced blanket `transition: all` rules with compositor-friendly `transform` and `background-color` transitions. Hover lift and glass highlights are limited to precise pointers so touch controls cannot stay stuck after a tap. The active minimal layer still suppresses motion.
 - Kept the 1930 call dock as a centered floating pill with `env(safe-area-inset-bottom, 0px)` safe-area spacing, `translateX(-50%)` centering, responsive labels and `tel:1930` unchanged.
 - Kept all three contextual `tel:1930` actions on the results screen and added an accessible call label to the Journey link.
-- Added restrained frosted glass to the top navigation, cards, interactive controls, textarea and the floating helpline dock. Emergency red remains red.
+- Added restrained frosted glass to the top navigation, cards, interactive controls, textarea and the floating helpline dock on precise pointers; coarse pointers use solid surfaces to avoid repaint jank. Emergency red remains red.
 - Fixed responsive typography and spacing: the compact-phone rule now ends at `384px`, the textarea reserves room for the mic button, and the base body size is 17px.
 - Corrected the Help Sheet close action to the existing **Cancel** string and exposed Journey completion state with `aria-pressed`.
 - Fixed the read-aloud control so it shows **Stop reading** while speech is active.
@@ -369,7 +369,7 @@ The shipped visual layer is a calm civic-fintech utility: `src/styles.css` defin
 
 Self-hosted fonts via Fontsource CSS: **Plus Jakarta Sans** 700 (Latin preload) for headings/buttons/badges, **Noto Sans** 400 (Latin preload) for body text, **Noto Sans Devanagari** 400/600 loaded dynamically for Hindi, **Noto Sans Telugu/Tamil** 400 loaded dynamically for those languages, and **IBM Plex Mono** 400 for references/tabular values. Fontsource faces keep `font-display: swap` and unicode-range subsets; metric-adjusted local fallbacks reduce layout shift.
 
-The shell is centred and capped at `480px` on phones, `720px` from `640px` and `1120px` from `1025px` (`1140px` in case view). The topbar is sticky and frosted; the 1930 helpline is a fixed centered pill dock above the bottom safe area. At `640px` and above it shows the full helpline label; below that it shows `1930`.
+The shell is centred and capped at `480px` on phones, `720px` from `640px` and `1120px` from `1025px` (`1140px` in case view). The topbar is sticky, frosted on precise pointers and solid on touch; the 1930 helpline is a fixed centered pill dock above the bottom safe area. Returning from the dialer clears the dock's focus state, so it does not stay highlighted. At `640px` and above it shows the full helpline label; below that it shows `1930`.
 
 Contrast audit (`node scripts/contrast.mjs`) — **50/50 pass** at ≥4.5:1 across daylight and quiet palettes.
 
